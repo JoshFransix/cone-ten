@@ -1,0 +1,37 @@
+{
+  "name": "cone-ten",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "assets:model": "gltf-transform meshopt assets/baked/studio.glb public/studio/studio.glb --level medium",
+    "assets:pack": "python3 assets/blender/pack.py",
+    "assets:bake": "python3 assets/blender/studio.py --stage model,bake,env",
+    "assets": "npm run assets:bake && npm run assets:model && npm run assets:pack"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@theatre/core": "^0.7.2",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@theatre/studio": "^0.7.2",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "typescript": "^5.9.3"
+  },
+  "description": "Throw a pot, glaze it, fire it. A small ceramics studio in the browser."
+}

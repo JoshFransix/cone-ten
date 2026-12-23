@@ -1,0 +1,19 @@
+{
+  "range": {
+    "dusk": 1.2,
+    "fire": 0.6
+  },
+  "files": {
+    "env-shelf-full.hdr": 397214,
+    "env-shelf-lite.hdr": 104589,
+    "env-wheel-full.hdr": 407224,
+    "env-wheel-lite.hdr": 105956,
+    "near-dusk-full.webp": 112214,
+    "near-dusk-lite.webp": 60634,
+    "near-fire.webp": 24146,
+    "room-dusk-full.webp": 92444,
+    "room-dusk-lite.webp": 49794,
+    "room-fire.webp": 13794,
+    "studio.glb": 239824
+  }
+}
