@@ -1,11 +1,11 @@
 'use client';
 
 import { PerformanceMonitor } from '@react-three/drei/core/PerformanceMonitor';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useState } from 'react';
 import { AgXToneMapping, PCFShadowMap } from 'three';
 import { loadStudio, type StudioAssets } from './assets';
-import { Director } from './camera/Director';
+import { Director, EXPOSURE } from './camera/Director';
 import { openStudio } from './camera/timeline';
 import { Finish } from './render/Finish';
 import { Chamber } from './scene/Chamber';
@@ -19,7 +19,9 @@ import { Studio } from './scene/Studio';
 import { Wheel } from './scene/Wheel';
 import { Window } from './scene/Window';
 import { Wire } from './scene/Wire';
+import { Probes } from './probes';
 import { ready } from './session';
+import { Things } from './things/Things';
 import { EASED, QUALITY, type Tier } from './tier';
 
 type Props = {
@@ -58,24 +60,37 @@ export default function StudioScene({ tier, base, onProgress, onFail }: Props) {
       shadows={{ type: PCFShadowMap }}
       dpr={[1, now.maxDpr]}
       camera={camera}
-      gl={{ antialias: false, powerPreference: 'high-performance', toneMapping: AgXToneMapping, toneMappingExposure: 1.5 }}
+      gl={{ antialias: false, powerPreference: 'high-performance', toneMapping: AgXToneMapping, toneMappingExposure: EXPOSURE }}
       onCreated={() => void ready()}
     >
       <PerformanceMonitor ms={250} iterations={8} bounds={() => [50, 70]} onDecline={() => setEased(true)}>
         <Director />
         <Hands />
-        <Light assets={assets} shadow={start.shadow} />
         <Studio assets={assets} />
-        <Window dust={start.dust} steps={now.shaftSteps} />
+        <Window dust={start.dust} />
         <Chamber />
         <Wheel />
         <HeroPot segments={start.segments} />
         <Wire />
         <Drops />
         <Crock />
-        <Shelf segments={start.segments} />
-        <Finish samples={now.samples} />
+        <Lit assets={assets} shadow={start.shadow} segments={start.segments} />
+        <Finish samples={now.samples} steps={now.shaftSteps} />
       </PerformanceMonitor>
     </Canvas>
+  );
+}
+
+/** Everything that needs the light probes, which need the renderer. */
+function Lit({ assets, shadow, segments }: { assets: StudioAssets; shadow: number; segments: number }) {
+  const gl = useThree((s) => s.gl);
+  const probes = useMemo(() => new Probes(gl, assets.env), [gl, assets]);
+  useEffect(() => () => probes.dispose(), [probes]);
+  return (
+    <>
+      <Light probes={probes} shadow={shadow} />
+      <Things geometry={assets.things} probes={probes} />
+      <Shelf segments={segments} probes={probes} />
+    </>
   );
 }

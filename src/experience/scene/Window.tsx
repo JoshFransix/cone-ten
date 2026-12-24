@@ -1,24 +1,12 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
-import { AdditiveBlending, BufferAttribute, BufferGeometry, ShaderMaterial, Vector3 } from 'three';
-import { NOISE } from '../clay/glsl';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, ShaderMaterial } from 'three';
+import { NOISE, PANES } from '../clay/glsl';
 import { SUN, WINDOW } from '../layout';
 import { live } from '../live';
 
 const W = WINDOW.x1 - WINDOW.x0;
 const H = WINDOW.y1 - WINDOW.y0;
-
-const PANES = /* glsl */ `
-// 1 where light gets through the glass, 0 behind the bars
-float panes(vec2 p, float soft) {
-  vec2 q = (p - vec2(${WINDOW.x0.toFixed(3)}, ${WINDOW.y0.toFixed(3)})) / vec2(${W.toFixed(3)}, ${H.toFixed(3)});
-  vec2 edge = smoothstep(vec2(0.0), vec2(soft), q) * smoothstep(vec2(0.0), vec2(soft), 1.0 - q);
-  vec2 bar = abs(fract(q * vec2(3.0, 4.0) + 0.5) - 0.5) / vec2(3.0, 4.0);
-  vec2 open = smoothstep(vec2(0.006), vec2(0.012 + soft), bar);
-  float frame = step(0.02, min(q.x, 1.0 - q.x));
-  return edge.x * edge.y * mix(1.0, open.x * open.y, 1.0 - soft * 2.0) * max(frame, soft);
-}
-`;
 
 function Glass() {
   const material = useMemo(
@@ -70,66 +58,11 @@ function Glass() {
   );
   useEffect(() => () => material.dispose(), [material]);
   useFrame(() => {
-    material.uniforms.uRoom.value = live.room;
+    material.uniforms.uRoom.value = live.backdrop;
   });
   return (
     <mesh position={[WINDOW.x0 + W / 2, WINDOW.y0 + H / 2, WINDOW.z - 0.02]} material={material}>
       <planeGeometry args={[W, H]} />
-    </mesh>
-  );
-}
-
-/** Light standing in the dusty air, summed along each line of sight up to a sheet behind the wheel. */
-function Shaft({ steps }: { steps: number }) {
-  const material = useMemo(
-    () =>
-      new ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        defines: { STEPS: steps },
-        uniforms: { uRoom: { value: 1 }, uTime: { value: 0 } },
-        vertexShader: /* glsl */ `
-          varying vec3 vWorld;
-          void main() {
-            vec4 world = modelMatrix * vec4(position, 1.0);
-            vWorld = world.xyz;
-            gl_Position = projectionMatrix * viewMatrix * world;
-          }`,
-        fragmentShader: /* glsl */ `
-          uniform float uRoom, uTime;
-          varying vec3 vWorld;
-          ${NOISE}
-          ${PANES}
-          void main() {
-            vec3 ray = normalize(vWorld - cameraPosition);
-            if (ray.z > -0.05) discard;
-            float far = (-1.99 - vWorld.z) / ray.z;
-            float dither = hash13(vec3(gl_FragCoord.xy, 1.0));
-            float sum = 0.0;
-            for (int i = 0; i < STEPS; i++) {
-              vec3 p = vWorld + ray * far * (float(i) + dither) / float(STEPS);
-              vec3 source = p - vec3(${SUN.join(', ')}) * ((p.z + 2.21) / ${SUN[2].toFixed(4)});
-              float reach = (p.z + 2.21);
-              float light = panes(source.xy, 0.03 + reach * 0.018);
-              float air = 0.55 + 0.9 * noise3(p * vec3(3.0, 4.0, 3.0) + vec3(uTime * 0.03, -uTime * 0.02, uTime * 0.05));
-              sum += light * air * exp(-reach * 0.55);
-            }
-            sum *= far / float(STEPS);
-            float toward = pow(max(dot(ray, -vec3(${SUN.join(', ')})), 0.0), 3.0);
-            gl_FragColor = vec4(vec3(1.0, 0.50, 0.22) * sum * (0.055 + 0.13 * toward) * uRoom, 1.0);
-          }`,
-      }),
-    [steps],
-  );
-  useEffect(() => () => material.dispose(), [material]);
-  useFrame((state) => {
-    material.uniforms.uRoom.value = live.room;
-    material.uniforms.uTime.value = state.clock.elapsedTime;
-  });
-  return (
-    <mesh position={[-0.3, 1.2, -0.3]} material={material} renderOrder={5}>
-      <planeGeometry args={[3.4, 3]} />
     </mesh>
   );
 }
@@ -191,20 +124,17 @@ function Dust({ count }: { count: number }) {
   );
   useFrame(({ clock, gl, camera }) => {
     material.uniforms.uTime.value = clock.elapsedTime;
-    material.uniforms.uRoom.value = live.room;
+    material.uniforms.uRoom.value = live.backdrop;
     material.uniforms.uScale.value = gl.domElement.height * camera.projectionMatrix.elements[5] * 0.5;
   });
   return <points geometry={geometry} material={material} frustumCulled={false} renderOrder={6} />;
 }
 
-export function Window({ dust, steps }: { dust: number; steps: number }) {
+export function Window({ dust }: { dust: number }) {
   return (
     <>
       <Glass />
-      <Shaft steps={steps} />
       <Dust count={dust} />
     </>
   );
 }
-
-export const sunDirection = new Vector3(...SUN);

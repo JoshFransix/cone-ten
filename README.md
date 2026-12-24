@@ -4,6 +4,8 @@ Throw a pot, glaze it, fire it. A small ceramics studio in the browser.
 
 You get a lump of clay on a turning wheel at the end of the day. Drag to shape it, draw the wire under it, dip it in ash glaze, then watch it fire through the peephole. Pots you finish stay on a shelf in your own browser.
 
+The rest of the studio is there to be poked at. Drag to look around, scroll or pinch to lean in, and use the place names to walk over to the glaze, the kiln, the shelf, the drying rack or the window. Tap a loose object to pick it up and turn it over, or drag it to put it somewhere else. The arrow keys, + and - look around too, and Escape puts back whatever you are holding.
+
 Cone 10 is the heat most stoneware is fired to, just under 1,300 °C.
 
 ## Run it
@@ -23,7 +25,11 @@ Then open http://localhost:5001. Needs Node 20.9 or newer.
 
 **The surface** (`src/experience/clay/potMaterial.ts`) is one shader for the whole life of a pot: wet clay, dry clay, raw glaze, melted glaze. Glaze thickness comes from how the wall bends, so it thins to rust over edges and pools blue in the throwing marks. The crackle opens as the pot cools.
 
-**The room** is modelled and lit in Blender by a script, `assets/blender/studio.py`. Light is baked twice: once at dusk, and once with only the open kiln, in white, so the fire can light the room in whatever colour it has reached. Moving things are lit by one shadow casting light and two small panoramas rendered inside the same room.
+**The room** is modelled and lit in Blender by a script, `assets/blender/studio.py`. Light is baked twice: once at dusk, and once with only the open kiln, in white, so the fire can light the room in whatever colour it has reached. Moving things are lit by one shadow casting light and five small panoramas rendered inside the same room, blended by where the thing is. The sun that reaches them is masked by the window frame, so a pot carried through the beam goes in and out of it.
+
+**Loose objects** (`src/experience/things`) are left out of the bake, so nothing leaves its shadow behind when it moves. Each one is a small hand written body that can rest, be carried, fall, be held or go home. The flat tops they can stand on are listed in `surfaces.ts`.
+
+**The sound** (`src/experience/sound`) is made in the browser from noise, filters and ringing, with no audio files. It follows the same values the picture is drawn from: how fast the wheel turns, how hard the clay is pushed, how hot the kiln is.
 
 **The camera, the pot's path and the fire** are one Theatre.js sequence, `src/theatre/cone-ten.json`. The parts where you work are held moments between stretches of it, listed in `src/experience/camera/timeline.ts`.
 
@@ -60,5 +66,4 @@ If a device stays under 50 frames a second for two seconds, it drops a step.
 ## Still to come
 
 - Two more glazes
-- Sound, off until asked for
 - A link that carries a pot, so you can send one to someone

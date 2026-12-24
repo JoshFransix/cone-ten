@@ -1,5 +1,5 @@
 import { Color, MeshPhysicalMaterial } from 'three';
-import { EMBER, NOISE } from './glsl';
+import { EMBER, MASKED_LIGHTS, MASKED_LIGHTS_SETUP, NOISE, PANES, SUNBEAM } from './glsl';
 
 export type PotUniforms = ReturnType<typeof makeUniforms>;
 
@@ -41,6 +41,8 @@ varying vec3 vAlong;
 varying vec3 vRound;
 ${NOISE}
 ${EMBER}
+${PANES}
+${SUNBEAM}
 
 // distance to the nearest crack between Voronoi cells
 float cracks(vec3 p) {
@@ -188,6 +190,7 @@ export function makePotMaterial(): MeshPhysicalMaterial & { uniforms: PotUniform
           totalEmissiveRadiance += ember(uHeat * uneven * 0.9) * mix(0.62, 1.0, facing);
           diffuseColor.rgb *= 1.0 - smoothstep(0.1, 0.6, uHeat) * 0.8;
         }`)
+      .replace('#include <lights_fragment_begin>', MASKED_LIGHTS_SETUP + MASKED_LIGHTS)
       .replace('#include <lights_physical_fragment>', /* glsl */ `#include <lights_physical_fragment>
         float shine = mix(potWetness, uMelt * smoothstep(0.02, 0.3, potThick), potGlaze);
         material.clearcoat = shine * (1.0 - potCrack * 0.5);

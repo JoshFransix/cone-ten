@@ -4,16 +4,20 @@
     "fire": 0.6
   },
   "files": {
-    "env-shelf-full.hdr": 397214,
-    "env-shelf-lite.hdr": 104589,
-    "env-wheel-full.hdr": 407224,
-    "env-wheel-lite.hdr": 105956,
-    "near-dusk-full.webp": 112214,
-    "near-dusk-lite.webp": 60634,
-    "near-fire.webp": 24146,
-    "room-dusk-full.webp": 92444,
-    "room-dusk-lite.webp": 49794,
-    "room-fire.webp": 13794,
-    "studio.glb": 239824
+    "env-back.hdr": 27239,
+    "env-shelf-full.hdr": 397676,
+    "env-shelf-lite.hdr": 104702,
+    "env-sill.hdr": 27934,
+    "env-ware.hdr": 27441,
+    "env-wheel-full.hdr": 407617,
+    "env-wheel-lite.hdr": 105663,
+    "near-dusk-full.webp": 100796,
+    "near-dusk-lite.webp": 54944,
+    "near-fire.webp": 23096,
+    "room-dusk-full.webp": 100344,
+    "room-dusk-lite.webp": 53900,
+    "room-fire.webp": 16918,
+    "studio.glb": 186896,
+    "things.glb": 322728
   }
 }

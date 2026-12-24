@@ -1,9 +1,34 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { LatheGeometry, MeshStandardMaterial, Vector2, type Group } from 'three';
-import { NOISE } from '../clay/glsl';
+import { LatheGeometry, MeshStandardMaterial, TorusGeometry, Vector2, type Group } from 'three';
+import { MASKED_LIGHTS, MASKED_LIGHTS_SETUP, NOISE, PANES, SUNBEAM } from '../clay/glsl';
 import { WHEEL } from '../layout';
 import { live } from '../live';
+
+/** The rolled edge of the splash pan. It is too thin to hold baked light, so it is lit here. */
+function PanEdge() {
+  const geometry = useMemo(() => new TorusGeometry(0.2835, 0.0082, 10, 128).rotateX(Math.PI / 2), []);
+  const material = useMemo(() => {
+    const m = new MeshStandardMaterial({ color: 0x4d3729, metalness: 0.35, roughness: 0.5 });
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader = `varying vec3 vObj;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;');
+      shader.fragmentShader = `varying vec3 vObj;\n${NOISE}\n${PANES}\n${SUNBEAM}\n${shader.fragmentShader}`
+        .replace('#include <color_fragment>', 'float worn = noise3(vObj * 46.0) * 0.6 + noise3(vObj * 210.0) * 0.4;\ndiffuseColor.rgb *= 0.55 + 0.9 * worn;')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = 0.34 + 0.4 * worn;')
+        .replace('#include <lights_fragment_begin>', MASKED_LIGHTS_SETUP + MASKED_LIGHTS);
+    };
+    m.customProgramCacheKey = () => 'pan edge';
+    return m;
+  }, []);
+  useEffect(
+    () => () => {
+      geometry.dispose();
+      material.dispose();
+    },
+    [geometry, material],
+  );
+  return <mesh geometry={geometry} material={material} position={[0, 0.7308, 0]} receiveShadow />;
+}
 
 /** The turning head, with the slip that has been spread over it. */
 export function Wheel() {
@@ -22,7 +47,7 @@ export function Wheel() {
         '#include <begin_vertex>',
         '#include <begin_vertex>\nvObj = position;',
       );
-      shader.fragmentShader = `varying vec3 vObj;\nuniform float uFoot, uBare;\nfloat wheelSlip;\n${NOISE}\n${shader.fragmentShader}`
+      shader.fragmentShader = `varying vec3 vObj;\nuniform float uFoot, uBare;\nfloat wheelSlip;\n${NOISE}\n${PANES}\n${SUNBEAM}\n${shader.fragmentShader}`
         .replace('#include <color_fragment>', /* glsl */ `
           float r = length(vObj.xz);
           float turn = atan(vObj.z, vObj.x);
@@ -36,6 +61,7 @@ export function Wheel() {
           diffuseColor.rgb *= 1.0 - 0.6 * smoothstep(0.012, 0.0, abs(r - uFoot)) * (1.0 - uBare);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.42, 0.52 + 0.25 * noise3(vObj * 300.0), wheelSlip);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(0.85, 0.0, wheelSlip);')
+        .replace('#include <lights_fragment_begin>', MASKED_LIGHTS_SETUP + MASKED_LIGHTS)
         .replace('#include <normal_fragment_maps>', /* glsl */ `
           vec3 outward = normalize((viewMatrix * vec4(normalize(vObj.xz + 1e-5), 0.0, 0.0).xzyw).xyz);
           normal = normalize(normal + outward * (noise3(vec3(r * 1100.0, dir)) - 0.5) * 0.10);`);
@@ -55,8 +81,11 @@ export function Wheel() {
     uniforms.uBare.value = live.cut;
   });
   return (
-    <group ref={group} position={[0, WHEEL.top, 0]}>
-      <mesh geometry={geometry} material={material} receiveShadow castShadow />
-    </group>
+    <>
+      <group ref={group} position={[0, WHEEL.top, 0]}>
+        <mesh geometry={geometry} material={material} receiveShadow castShadow />
+      </group>
+      <PanEdge />
+    </>
   );
 }

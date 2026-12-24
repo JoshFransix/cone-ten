@@ -102,6 +102,14 @@ for name in ("env-wheel", "env-shelf"):
     image.file_format = "HDR"
     image.save()
 
+# these only light small things, so everyone gets the little one
+for name in ("env-ware", "env-sill", "env-back"):
+    image = bpy.data.images.load(os.path.join(BAKED, name + ".hdr"))
+    image.scale(128, 64)
+    image.filepath_raw = os.path.join(PUBLIC, name + ".hdr")
+    image.file_format = "HDR"
+    image.save()
+
 files = {f: os.path.getsize(os.path.join(PUBLIC, f)) for f in sorted(os.listdir(PUBLIC)) if f != "still.webp"}
 with open(os.path.join(ROOT, "src", "experience", "manifest.json"), "w") as out:
     json.dump({"range": RANGE, "files": files}, out, indent=2)

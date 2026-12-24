@@ -1,3 +1,9 @@
+import { ShaderChunk } from 'three';
+import { SUN, WINDOW } from '../layout';
+
+const W = WINDOW.x1 - WINDOW.x0;
+const H = WINDOW.y1 - WINDOW.y0;
+
 /** Noise used by every procedural surface in the studio. */
 export const NOISE = /* glsl */ `
 float hash13(vec3 p) {
@@ -35,4 +41,41 @@ vec3 ember(float heat) {
   c = mix(c, straw, smoothstep(0.6, 1.0, h));
   return c * (pow(h, 3.0) * 2.6 + smoothstep(0.04, 0.3, h) * 0.12);
 }
+`;
+
+export const PANES = /* glsl */ `
+// 1 where light gets through the glass, 0 behind the bars
+float panes(vec2 p, float soft) {
+  vec2 q = (p - vec2(${WINDOW.x0.toFixed(3)}, ${WINDOW.y0.toFixed(3)})) / vec2(${W.toFixed(3)}, ${H.toFixed(3)});
+  vec2 edge = smoothstep(vec2(0.0), vec2(soft), q) * smoothstep(vec2(0.0), vec2(soft), 1.0 - q);
+  vec2 bar = abs(fract(q * vec2(3.0, 4.0) + 0.5) - 0.5) / vec2(3.0, 4.0);
+  vec2 open = smoothstep(vec2(0.006), vec2(0.012 + soft), bar);
+  float frame = step(0.02, min(q.x, 1.0 - q.x));
+  return edge.x * edge.y * mix(1.0, open.x * open.y, 1.0 - soft * 2.0) * max(frame, soft);
+}
+`;
+
+/** Follows a ray of sun back to the window and says how much of it got through. */
+export const SUNBEAM = /* glsl */ `
+float sunbeam(vec3 p) {
+  float reach = p.z - (${WINDOW.z.toFixed(3)});
+  vec3 source = p - vec3(${SUN.join(', ')}) * (reach / ${SUN[2].toFixed(4)});
+  return reach > 0.0 ? panes(source.xy, 0.03 + reach * 0.018) : 0.0;
+}
+`;
+
+/**
+ * Light 0 is the sun, which only lands where the window lets it. Light 1 is the
+ * brightness of the window itself, used on the shelf wall.
+ */
+export const MASKED_LIGHTS = ShaderChunk.lights_fragment_begin.replace(
+  'getDirectionalLightInfo( directionalLight, directLight );',
+  /* glsl */ `getDirectionalLightInfo( directionalLight, directLight );
+    directLight.color *= UNROLLED_LOOP_INDEX == 0 ? sunHere : shelfHere;`,
+);
+
+export const MASKED_LIGHTS_SETUP = /* glsl */ `
+  vec3 worldHere = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
+  float sunHere = sunbeam(worldHere);
+  float shelfHere = smoothstep(1.05, 1.4, worldHere.x);
 `;

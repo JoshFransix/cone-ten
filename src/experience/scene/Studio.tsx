@@ -31,7 +31,7 @@ export function Studio({ assets }: { assets: StudioAssets }) {
     const open = Math.min(1, live.door / 70);
     const flicker = 1 + 0.05 * Math.sin(state.clock.elapsedTime * 11) * Math.sin(state.clock.elapsedTime * 7.3);
     for (const m of [materials.room, materials.near, materials.door]) {
-      m.uniforms.uRoom.value = live.room;
+      m.uniforms.uRoom.value = live.backdrop;
       m.uniforms.uHeat.value = live.heat;
       m.uniforms.uGlow.value = open * flicker;
     }
