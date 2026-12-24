@@ -1,72 +1,79 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { PMREMGenerator, type DirectionalLight, type PointLight } from 'three';
-import type { StudioAssets } from '../assets';
-import { track, MARK } from '../camera/timeline';
+import { ShadowMaterial, type DirectionalLight, type PointLight } from 'three';
+import { PANES, SUNBEAM } from '../clay/glsl';
 import { emberColour } from '../ember';
 import { KILN, SHELF, SUN, WHEEL, WINDOW } from '../layout';
 import { live } from '../live';
+import type { Probes } from '../probes';
 import { getSession } from '../session';
 
 /**
- * One light with a shadow. At the wheel it is the sun, at the shelf it is the
- * window. Everything else comes from two small panoramas rendered in the baked room.
+ * The sun, let in by the window, and the window's own brightness on the shelf
+ * wall. Each keeps to its own part of the room (see MASKED_LIGHTS), so only one
+ * is ever working on a given thing. The rest of the light comes from the probes.
  */
-export function Light({ assets, shadow }: { assets: StudioAssets; shadow: number }) {
-  const key = useRef<DirectionalLight>(null);
+export function Light({ probes, shadow }: { probes: Probes; shadow: number }) {
+  const sun = useRef<DirectionalLight>(null);
+  const pane = useRef<DirectionalLight>(null);
   const fire = useRef<PointLight>(null);
-  const { gl, scene } = useThree();
-  const env = useMemo(() => {
-    const generator = new PMREMGenerator(gl);
-    const wheel = generator.fromEquirectangular(assets.envWheel);
-    const shelf = generator.fromEquirectangular(assets.envShelf);
-    generator.dispose();
-    return { wheel, shelf };
-  }, [assets, gl]);
-  useEffect(
-    () => () => {
-      env.wheel.dispose();
-      env.shelf.dispose();
-    },
-    [env],
-  );
+  const scene = useThree((s) => s.scene);
+  const drawn = useRef('');
+
+  const sunSheet = useMemo(() => {
+    const m = new ShadowMaterial({ transparent: true, opacity: 0.55, depthWrite: false });
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader = `varying vec3 vWorldAt;\n${shader.vertexShader}`.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvWorldAt = (modelMatrix * vec4(position, 1.0)).xyz;',
+      );
+      // no sun, no shadow
+      shader.fragmentShader = `varying vec3 vWorldAt;\n${PANES}\n${SUNBEAM}\n${shader.fragmentShader}`.replace(
+        '#include <tonemapping_fragment>',
+        'gl_FragColor.a *= sunbeam(vWorldAt);\n#include <tonemapping_fragment>',
+      );
+    };
+    return m;
+  }, []);
+  useEffect(() => () => sunSheet.dispose(), [sunSheet]);
+
+  useEffect(() => {
+    if (sun.current) {
+      sun.current.target.position.set(0.05, WHEEL.top + 0.05, 0);
+      sun.current.position.set(0.05 - SUN[0] * 2, WHEEL.top + 0.05 - SUN[1] * 2, -SUN[2] * 2);
+      sun.current.target.updateMatrixWorld();
+    }
+    if (pane.current) {
+      pane.current.target.position.set(SHELF.x, 1.4, 0.2);
+      pane.current.position.set((WINDOW.x0 + WINDOW.x1) / 2, 1.85, WINDOW.z);
+      pane.current.target.updateMatrixWorld();
+      pane.current.shadow.autoUpdate = false;
+    }
+    scene.environment = probes.get('wheel');
+  }, [probes, scene]);
 
   useFrame(() => {
-    const light = key.current;
-    if (!light) return;
-    const { stage } = getSession();
-    const atShelf = stage === 'shelf' || (stage === 'throw' && track.sequence.position > MARK.shelf + 1.2 && track.sequence.position < MARK.shelf + 1.6);
-    scene.environment = atShelf ? env.shelf.texture : env.wheel.texture;
     scene.environmentIntensity = live.room;
-    if (atShelf) {
-      const z = SHELF.z0 + 2 * SHELF.step;
-      light.target.position.set(SHELF.x, 1.4, z);
-      light.position.set((WINDOW.x0 + WINDOW.x1) / 2, 1.85, WINDOW.z);
-      light.color.setRGB(1, 0.8, 0.66);
-      light.intensity = 1.5 * live.room;
-    } else {
-      const p = track.pot.value.position;
-      const x = stage === 'door' || stage === 'loading' ? 0 : p.x;
-      const z = stage === 'door' || stage === 'loading' ? 0 : p.z;
-      light.target.position.set(x, WHEEL.top + 0.05, z);
-      light.position.set(x - SUN[0] * 2, WHEEL.top + 0.05 - SUN[1] * 2, z - SUN[2] * 2);
-      light.color.setRGB(1, 0.5, 0.2);
-      // the sun only reaches the wheel, the glaze stands in the shade beside it
-      const inSun = Math.max(0, 1 - Math.max(0, Math.abs(x) - 0.22) / 0.3) * Math.max(0, 1 - Math.max(0, -z - 0.3) / 0.4);
-      light.intensity = 7 * live.room * (0.05 + 0.95 * inSun);
+    if (sun.current) sun.current.intensity = 7 * live.room;
+    if (pane.current) {
+      pane.current.intensity = 1.5 * live.room;
+      // the shelf only changes while someone is looking at it
+      const { stage, place, pots, held } = getSession();
+      const state = `${pots.length}:${held}`;
+      if (stage === 'shelf' || place === 'shelf' || state !== drawn.current) pane.current.shadow.needsUpdate = true;
+      drawn.current = state;
     }
-    light.target.updateMatrixWorld();
     if (fire.current) {
-      const open = Math.min(1, live.door / 70);
       emberColour(live.heat, fire.current.color);
-      fire.current.intensity = open * (stage === 'shelf' ? 0 : 0.5);
+      fire.current.intensity = Math.min(1, live.door / 70) * 0.5;
     }
   });
 
   return (
     <>
       <directionalLight
-        ref={key}
+        ref={sun}
+        color={[1, 0.5, 0.2]}
         castShadow
         shadow-mapSize={[shadow, shadow]}
         shadow-camera-left={-0.75}
@@ -79,15 +86,28 @@ export function Light({ assets, shadow }: { assets: StudioAssets; shadow: number
         shadow-normalBias={0.004}
         shadow-radius={5}
       />
+      <directionalLight
+        ref={pane}
+        color={[1, 0.8, 0.66]}
+        castShadow
+        shadow-mapSize={[shadow / 2, shadow / 2]}
+        shadow-camera-left={-0.95}
+        shadow-camera-right={0.95}
+        shadow-camera-top={0.75}
+        shadow-camera-bottom={-0.75}
+        shadow-camera-near={0.5}
+        shadow-camera-far={5}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.005}
+        shadow-radius={5}
+      />
       <pointLight ref={fire} position={[KILN.x, 0.7, KILN.front + 0.1]} distance={3} decay={2} />
       {/* clear sheets that only catch the shadows of things that move */}
-      <mesh position={[0, WHEEL.pan + 0.0006, 0]} rotation-x={-Math.PI / 2} receiveShadow renderOrder={1}>
+      <mesh position={[0, WHEEL.pan + 0.0006, 0]} rotation-x={-Math.PI / 2} receiveShadow renderOrder={1} material={sunSheet}>
         <circleGeometry args={[0.264, 48]} />
-        <shadowMaterial transparent opacity={0.5} depthWrite={false} />
       </mesh>
-      <mesh position={[0.1, WHEEL.deck + 0.0012, 0]} rotation-x={-Math.PI / 2} receiveShadow renderOrder={1}>
+      <mesh position={[0.1, WHEEL.deck + 0.0012, 0]} rotation-x={-Math.PI / 2} receiveShadow renderOrder={1} material={sunSheet}>
         <planeGeometry args={[1.08, 0.83]} />
-        <shadowMaterial transparent opacity={0.5} depthWrite={false} />
       </mesh>
       {SHELF.boards.map((y) => (
         <mesh key={y} position={[1.86, y + 0.0014, 0.2]} rotation-x={-Math.PI / 2} receiveShadow renderOrder={1}>

@@ -8,7 +8,7 @@
     "start": "next start -p 5001",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "assets:model": "gltf-transform meshopt assets/baked/studio.glb public/studio/studio.glb --level medium",
+    "assets:model": "gltf-transform meshopt assets/baked/studio.glb public/studio/studio.glb --level medium && gltf-transform meshopt assets/baked/things.glb public/studio/things.glb --level medium",
     "assets:pack": "python3 assets/blender/pack.py",
     "assets:bake": "python3 assets/blender/studio.py --stage model,bake,env",
     "assets": "npm run assets:bake && npm run assets:model && npm run assets:pack"

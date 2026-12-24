@@ -1,0 +1,444 @@
+[
+ {
+  "name": "Brushes",
+  "kind": "brushes",
+  "look": "stoneware",
+  "home": [
+   -0.93,
+   0.9225,
+   -2.06
+  ],
+  "turn": 0.0,
+  "radius": 0.1026,
+  "height": 0.3106
+ },
+ {
+  "name": "Bottle",
+  "kind": "bottle",
+  "look": "stoneware",
+  "home": [
+   -0.2,
+   0.9225,
+   -2.07
+  ],
+  "turn": 0.0,
+  "radius": 0.0556,
+  "height": 0.215
+ },
+ {
+  "name": "Cup",
+  "kind": "cup",
+  "look": "cream",
+  "home": [
+   -0.33,
+   0.9225,
+   -2.03
+  ],
+  "turn": 0.0,
+  "radius": 0.039,
+  "height": 0.07
+ },
+ {
+  "name": "Ware03",
+  "kind": "vase",
+  "look": "cream",
+  "home": [
+   -1.8542,
+   0.62,
+   -1.38
+  ],
+  "turn": 5.334,
+  "radius": 0.0751,
+  "height": 0.2383
+ },
+ {
+  "name": "Ware04",
+  "kind": "bowl",
+  "look": "stoneware",
+  "home": [
+   -1.8121,
+   0.62,
+   -1.1781
+  ],
+  "turn": 0.576,
+  "radius": 0.0724,
+  "height": 0.0643
+ },
+ {
+  "name": "Ware05",
+  "kind": "vase",
+  "look": "clay",
+  "home": [
+   -1.81,
+   0.62,
+   -0.9368
+  ],
+  "turn": 4.817,
+  "radius": 0.0752,
+  "height": 0.2483
+ },
+ {
+  "name": "Ware06",
+  "kind": "bowl",
+  "look": "stoneware",
+  "home": [
+   -1.8006,
+   0.62,
+   -0.7034
+  ],
+  "turn": 5.561,
+  "radius": 0.0672,
+  "height": 0.0613
+ },
+ {
+  "name": "Ware07",
+  "kind": "bowl",
+  "look": "clay",
+  "home": [
+   -1.8342,
+   0.62,
+   -0.5048
+  ],
+  "turn": 3.606,
+  "radius": 0.0694,
+  "height": 0.0639
+ },
+ {
+  "name": "Ware08",
+  "kind": "bowl",
+  "look": "stoneware",
+  "home": [
+   -1.8543,
+   0.62,
+   -0.3136
+  ],
+  "turn": 4.754,
+  "radius": 0.0861,
+  "height": 0.0768
+ },
+ {
+  "name": "Ware09",
+  "kind": "bowl",
+  "look": "stoneware",
+  "home": [
+   -1.8143,
+   0.62,
+   -0.0945
+  ],
+  "turn": 1.677,
+  "radius": 0.0851,
+  "height": 0.0784
+ },
+ {
+  "name": "Ware10",
+  "kind": "bowl",
+  "look": "cream",
+  "home": [
+   -1.8357,
+   0.62,
+   0.106
+  ],
+  "turn": 4.336,
+  "radius": 0.0854,
+  "height": 0.0773
+ },
+ {
+  "name": "Ware11",
+  "kind": "vase",
+  "look": "cream",
+  "home": [
+   -1.8023,
+   0.62,
+   0.3023
+  ],
+  "turn": 1.793,
+  "radius": 0.063,
+  "height": 0.1974
+ },
+ {
+  "name": "Ware12",
+  "kind": "bowl",
+  "look": "stoneware",
+  "home": [
+   -1.8565,
+   1.05,
+   -1.38
+  ],
+  "turn": 5.672,
+  "radius": 0.0753,
+  "height": 0.0704
+ },
+ {
+  "name": "Ware13",
+  "kind": "beaker",
+  "look": "cream",
+  "home": [
+   -1.8151,
+   1.05,
+   -1.1521
+  ],
+  "turn": 0.161,
+  "radius": 0.0484,
+  "height": 0.1327
+ },
+ {
+  "name": "Ware14",
+  "kind": "bowl",
+  "look": "stoneware",
+  "home": [
+   -1.8166,
+   1.05,
+   -0.8926
+  ],
+  "turn": 1.915,
+  "radius": 0.0811,
+  "height": 0.0734
+ },
+ {
+  "name": "Ware15",
+  "kind": "bowl",
+  "look": "clay",
+  "home": [
+   -1.8513,
+   1.05,
+   -0.6308
+  ],
+  "turn": 5.76,
+  "radius": 0.0764,
+  "height": 0.0694
+ },
+ {
+  "name": "Ware16",
+  "kind": "bowl",
+  "look": "clay",
+  "home": [
+   -1.8334,
+   1.05,
+   -0.4188
+  ],
+  "turn": 4.007,
+  "radius": 0.0675,
+  "height": 0.0611
+ },
+ {
+  "name": "Ware17",
+  "kind": "vase",
+  "look": "cream",
+  "home": [
+   -1.8159,
+   1.05,
+   -0.1878
+  ],
+  "turn": 1.43,
+  "radius": 0.0698,
+  "height": 0.2264
+ },
+ {
+  "name": "Ware18",
+  "kind": "vase",
+  "look": "cream",
+  "home": [
+   -1.8486,
+   1.05,
+   0.0125
+  ],
+  "turn": 1.672,
+  "radius": 0.0727,
+  "height": 0.2351
+ },
+ {
+  "name": "Ware19",
+  "kind": "bowl",
+  "look": "clay",
+  "home": [
+   -1.8345,
+   1.05,
+   0.224
+  ],
+  "turn": 3.74,
+  "radius": 0.0781,
+  "height": 0.0717
+ },
+ {
+  "name": "Ware20",
+  "kind": "beaker",
+  "look": "stoneware",
+  "home": [
+   -1.8309,
+   1.48,
+   -1.38
+  ],
+  "turn": 4.112,
+  "radius": 0.0492,
+  "height": 0.1367
+ },
+ {
+  "name": "Ware21",
+  "kind": "bowl",
+  "look": "clay",
+  "home": [
+   -1.8071,
+   1.48,
+   -1.1631
+  ],
+  "turn": 1.313,
+  "radius": 0.0681,
+  "height": 0.0609
+ },
+ {
+  "name": "Ware22",
+  "kind": "vase",
+  "look": "stoneware",
+  "home": [
+   -1.8337,
+   1.48,
+   -0.9139
+  ],
+  "turn": 4.818,
+  "radius": 0.0643,
+  "height": 0.2016
+ },
+ {
+  "name": "Ware23",
+  "kind": "vase",
+  "look": "clay",
+  "home": [
+   -1.8249,
+   1.48,
+   -0.6965
+  ],
+  "turn": 4.777,
+  "radius": 0.0614,
+  "height": 0.2025
+ },
+ {
+  "name": "Ware24",
+  "kind": "vase",
+  "look": "clay",
+  "home": [
+   -1.8587,
+   1.48,
+   -0.44
+  ],
+  "turn": 3.094,
+  "radius": 0.0729,
+  "height": 0.2347
+ },
+ {
+  "name": "Ware25",
+  "kind": "vase",
+  "look": "stoneware",
+  "home": [
+   -1.8551,
+   1.48,
+   -0.2011
+  ],
+  "turn": 4.422,
+  "radius": 0.0763,
+  "height": 0.2473
+ },
+ {
+  "name": "Ware26",
+  "kind": "bowl",
+  "look": "clay",
+  "home": [
+   -1.8141,
+   1.48,
+   0.0699
+  ],
+  "turn": 3.129,
+  "radius": 0.0669,
+  "height": 0.0615
+ },
+ {
+  "name": "Ware27",
+  "kind": "beaker",
+  "look": "cream",
+  "home": [
+   -1.8175,
+   1.48,
+   0.3287
+  ],
+  "turn": 5.49,
+  "radius": 0.0449,
+  "height": 0.1265
+ },
+ {
+  "name": "Stool",
+  "kind": "stool",
+  "look": "oak",
+  "home": [
+   0.1,
+   0,
+   0.78
+  ],
+  "turn": 0.0,
+  "radius": 0.1838,
+  "height": 0.54
+ },
+ {
+  "name": "Bowl",
+  "kind": "water bowl",
+  "look": "stoneware",
+  "home": [
+   0.47,
+   0.6845,
+   -0.16
+  ],
+  "turn": 0.0,
+  "radius": 0.088,
+  "height": 0.078
+ },
+ {
+  "name": "Sponge",
+  "kind": "sponge",
+  "look": "sponge",
+  "home": [
+   0.4,
+   0.6845,
+   0.04
+  ],
+  "turn": 0.0,
+  "radius": 0.0549,
+  "height": 0.0407
+ },
+ {
+  "name": "Rib",
+  "kind": "rib",
+  "look": "oak",
+  "home": [
+   0.5,
+   0.6845,
+   0.12
+  ],
+  "turn": 0.5,
+  "radius": 0.0592,
+  "height": 0.009
+ },
+ {
+  "name": "Needle",
+  "kind": "needle",
+  "look": "oak",
+  "home": [
+   0.45,
+   0.6845,
+   0.22
+  ],
+  "turn": -0.25,
+  "radius": 0.075,
+  "height": 0.012
+ },
+ {
+  "name": "Tub",
+  "kind": "tub",
+  "look": "cream",
+  "home": [
+   -0.58,
+   0.4615,
+   -0.1
+  ],
+  "turn": 0.0,
+  "radius": 0.048,
+  "height": 0.075
+ }
+]

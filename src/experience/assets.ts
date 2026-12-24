@@ -22,8 +22,8 @@ export type StudioAssets = {
   doorOrigin: [number, number, number];
   room: Baked;
   near: Baked;
-  envWheel: DataTexture;
-  envShelf: DataTexture;
+  things: Map<string, BufferGeometry>;
+  env: { wheel: DataTexture; shelf: DataTexture; ware: DataTexture; sill: DataTexture; back: DataTexture };
 };
 
 type FileName = keyof typeof manifest.files;
@@ -73,8 +73,12 @@ export async function loadStudio(tier: Tier, base: string, onProgress: (fraction
     roomFire: 'room-fire.webp',
     nearDusk: `near-dusk-${set}.webp`,
     nearFire: 'near-fire.webp',
+    things: 'things.glb',
     envWheel: `env-wheel-${set}.hdr`,
     envShelf: `env-shelf-${set}.hdr`,
+    envWare: 'env-ware.hdr',
+    envSill: 'env-sill.hdr',
+    envBack: 'env-back.hdr',
   } satisfies Record<string, FileName>;
   const total = Object.values(names).reduce((sum, name) => sum + manifest.files[name as FileName], 0);
   let got = 0;
@@ -84,36 +88,51 @@ export async function loadStudio(tier: Tier, base: string, onProgress: (fraction
       onProgress(Math.min(1, got / total));
     });
 
-  const [model, roomDusk, roomFire, nearDusk, nearFire, envWheel, envShelf] = await Promise.all([
+  const [model, roomDusk, roomFire, nearDusk, nearFire, things, envWheel, envShelf, envWare, envSill, envBack] = await Promise.all([
     get(names.model),
     get(names.roomDusk),
     get(names.roomFire),
     get(names.nearDusk),
     get(names.nearFire),
+    get(names.things),
     get(names.envWheel),
     get(names.envShelf),
+    get(names.envWare),
+    get(names.envSill),
+    get(names.envBack),
   ]);
 
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await model.arrayBuffer(), '');
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [gltf, loose] = await Promise.all([
+    loader.parseAsync(await model.arrayBuffer(), ''),
+    loader.parseAsync(await things.arrayBuffer(), ''),
+  ]);
+  loose.scene.updateMatrixWorld(true);
   const mesh = (name: string) => {
     const found = gltf.scene.getObjectByName(name) as Mesh | undefined;
     if (!found) throw new Error(`studio.glb has no node called ${name}`);
     return found;
   };
   gltf.scene.updateMatrixWorld(true);
-  const settle = (name: string) => {
-    const m = mesh(name);
+  const settle = (m: Mesh) => {
     // compression stores positions as small integers, with the way back in the node
-    const packed = m.geometry.getAttribute('position');
-    const position = new Float32Array(packed.count * 3);
-    for (let i = 0; i < packed.count; i++) {
-      position[i * 3] = packed.getX(i);
-      position[i * 3 + 1] = packed.getY(i);
-      position[i * 3 + 2] = packed.getZ(i);
+    for (const name of ['position', 'normal']) {
+      const packed = m.geometry.getAttribute(name);
+      if (!packed) continue;
+      const open = new Float32Array(packed.count * 3);
+      for (let i = 0; i < packed.count; i++) {
+        open[i * 3] = packed.getX(i);
+        open[i * 3 + 1] = packed.getY(i);
+        open[i * 3 + 2] = packed.getZ(i);
+      }
+      m.geometry.setAttribute(name, new BufferAttribute(open, 3));
     }
-    m.geometry.setAttribute('position', new BufferAttribute(position, 3));
     return m.geometry.applyMatrix4(m.matrixWorld);
   };
+  const thingGeometry = new Map<string, BufferGeometry>();
+  loose.scene.traverse((o) => {
+    if ((o as Mesh).isMesh) thingGeometry.set(o.name, settle(o as Mesh));
+  });
   const env = async (blob: Blob) => {
     const { data, width, height, type } = new HDRLoader().parse(await blob.arrayBuffer());
     const texture = new DataTexture(data as Uint16Array<ArrayBuffer>, width, height, undefined, type);
@@ -123,21 +142,24 @@ export async function loadStudio(tier: Tier, base: string, onProgress: (fraction
     texture.needsUpdate = true;
     return texture;
   };
-  const [a, b, c, d, e, f] = await Promise.all([
+  const [a, b, c, d, wheel, shelf, ware, sill, back] = await Promise.all([
     toTexture(roomDusk),
     toTexture(roomFire),
     toTexture(nearDusk),
     toTexture(nearFire),
     env(envWheel),
     env(envShelf),
+    env(envWare),
+    env(envSill),
+    env(envBack),
   ]);
   return {
-    geometry: { Room: settle('Room'), Near: settle('Near'), KilnDoor: settle('KilnDoor') },
+    geometry: { Room: settle(mesh('Room')), Near: settle(mesh('Near')), KilnDoor: settle(mesh('KilnDoor')) },
     doorOrigin: [0.8, 0, -0.936],
     room: { dusk: a, fire: b },
     near: { dusk: c, fire: d },
-    envWheel: e,
-    envShelf: f,
+    things: thingGeometry,
+    env: { wheel, shelf, ware, sill, back },
   };
 }
 

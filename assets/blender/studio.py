@@ -7,6 +7,7 @@ Needs the `bpy` module (Blender 5.x). All positions below are written in the
 site's own axes: x right, y up, z towards the viewer, one unit is one metre.
 Output goes to assets/baked. pack.py turns that into public/studio.
 """
+import json
 import math
 import os
 import random
@@ -30,7 +31,9 @@ random.seed(11)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-GROUPS = {"Room": [], "Near": []}
+# Things are loose: they are left out of the bake and lit in the browser instead
+GROUPS = {"Room": [], "Near": [], "Things": []}
+THINGS = []
 
 
 def b(x, y, z):
@@ -151,7 +154,8 @@ def finish(ob, mat, group, bevel=0.0, seg=2, angle=40, tone=0.0, seed=True):
     a.data.foreach_set("vector", s * len(me.vertices))
     c = me.attributes.new("tone", "FLOAT_COLOR", "POINT")
     c.data.foreach_set("color", [t, t, t, 1] * len(me.vertices))
-    GROUPS[group].append(ob)
+    if group:
+        GROUPS[group].append(ob)
     return ob
 
 
@@ -208,6 +212,32 @@ def lathe(name, centre, profile, mat, group, steps=48, tone=0.1, angle=40):
     for v in bm.verts:
         v.co += b(*centre)
     return finish(mesh_object(name, bm), mat, group, tone=tone, angle=angle)
+
+
+def thrown(profile, sharp=50):
+    """Rounds a rough profile into the curve a hand would leave, keeping its hard corners."""
+    pts = [Vector((r, h)) for r, h in profile]
+
+    def corner(i):
+        if i == 0 or i == len(pts) - 1:
+            return True
+        return math.degrees((pts[i] - pts[i - 1]).angle(pts[i + 1] - pts[i])) > sharp
+
+    out = [profile[0]]
+    for i in range(len(pts) - 1):
+        a, c = pts[i], pts[i + 1]
+        steps = max(1, min(4, round((c - a).length / 0.011)))
+        before = a - (c - a) if corner(i) else pts[i - 1]
+        after = c + (c - a) if corner(i + 1) else pts[i + 2]
+        # uneven spacing would make the curve bulge, so the tangents are scaled to this piece
+        span = (c - a).length
+        m0 = (c - before) / max(1e-6, (a - before).length + span) * span
+        m1 = (after - a) / max(1e-6, (after - c).length + span) * span
+        for n in range(1, steps + 1):
+            t = n / steps
+            q = a * (2 * t**3 - 3 * t**2 + 1) + m0 * (t**3 - 2 * t**2 + t) + c * (3 * t**2 - 2 * t**3) + m1 * (t**3 - t**2)
+            out.append((max(0, q.x), q.y) if n < steps else profile[i + 1])
+    return out
 
 
 def rod(name, a, c, r, mat, group, steps=12):
@@ -277,6 +307,47 @@ def lump(name, centre, size, mat, group, rough=0.02, sub=3):
     return finish(mesh_object(name, bm), mat, group, angle=80)
 
 
+def join(obs, name):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in obs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = obs[0]
+    bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    ob.name = ob.data.name = name
+    return ob
+
+
+def thing(name, kind, look, home, parts, turn=0.0):
+    """Joins parts modelled around the origin into one loose object standing at `home`."""
+    ob = join(parts, name)
+    top = max(v.co.z for v in ob.data.vertices)
+    wide = max(math.hypot(v.co.x, v.co.y) for v in ob.data.vertices)
+    THINGS.append({"name": name, "kind": kind, "look": look, "home": [round(c, 4) for c in home],
+                   "turn": round(turn, 3), "radius": round(wide, 4), "height": round(top, 4)})
+    GROUPS["Things"].append(ob)
+
+
+def cloth(name, centre, wide, tall, mat, folds, depth=0.03, taper=0.0):
+    bm = bmesh.new()
+    cols, rows = 28, 18
+    grid = []
+    for j in range(rows + 1):
+        v = j / rows
+        row = []
+        for i in range(cols + 1):
+            u = i / cols - 0.5
+            w = wide * (1 - taper * (1 - v))
+            z = depth * (0.35 + 0.65 * v) * math.sin(u * folds * math.tau + 1.7 * v + 0.6 * math.sin(u * 9)) + 0.012 * noise.noise(Vector((u * 5, v * 4, 1)))
+            row.append(bm.verts.new(b(centre[0] + u * w, centre[1] - v * tall - 0.02 * math.cos(u * 7) * v, centre[2] - depth - 0.02 + z)))
+        grid.append(row)
+    for j in range(rows):
+        for i in range(cols):
+            bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
+    ob = mesh_object(name, bm, b(centre[0], centre[1], centre[2] - 3))
+    return finish(ob, mat, "Room", angle=80)
+
+
 # the shell of the room -------------------------------------------------
 
 W0, W1, Z0, Z1, TOP = -2.0, 2.0, -2.0, 3.4, 2.75
@@ -326,12 +397,14 @@ for z in (-1.2, 0.1, 1.4, 2.7):
     box("Beam", (0, TOP - 0.08, z), (4, 0.16, 0.13), "oak", "Room", 0.012, wobble=0.006)
 
 # things on the sill
-lathe("Jar", (-0.93, WIN[2], -2.06), [(0, 0), (0.036, 0), (0.042, 0.02), (0.042, 0.09), (0.034, 0.11), (0.036, 0.12), (0.031, 0.12), (0.03, 0.02), (0, 0.02)], "stoneware", "Room", 28)
+O = (0, 0, 0)
+parts = [lathe("Jar", O, thrown([(0, 0), (0.036, 0), (0.042, 0.02), (0.042, 0.09), (0.034, 0.11), (0.036, 0.12), (0.031, 0.12), (0.03, 0.02), (0, 0.02)]), "stoneware", None, 40)]
 for dx, dz, h, lean in ((0.0, 0.01, 0.25, 0.05), (0.012, -0.01, 0.22, -0.045), (-0.012, 0.0, 0.27, -0.015), (0.0, -0.015, 0.2, 0.08)):
-    rod("Brush", (-0.93 + dx * 0.4, WIN[2] + 0.03, -2.06 + dz), (-0.93 + dx + lean, WIN[2] + h, -2.06 + dz * 2), 0.0035, "oakV", "Room", 6)
-    lump("Bristle", (-0.93 + dx + lean * 1.08, WIN[2] + h + 0.016, -2.06 + dz * 2), (0.018, 0.045, 0.018), "clay", "Room", 0.001)
-lathe("Bottle", (-0.20, WIN[2], -2.09), [(0, 0), (0.045, 0), (0.055, 0.03), (0.05, 0.10), (0.02, 0.15), (0.015, 0.20), (0.021, 0.215), (0.015, 0.215), (0.01, 0.15), (0, 0.15)], "stoneware", "Room", 32)
-lathe("Cup", (-0.33, WIN[2], -2.04), [(0, 0), (0.024, 0), (0.026, 0.008), (0.036, 0.03), (0.039, 0.07), (0.036, 0.07), (0.032, 0.03), (0, 0.012)], "cream", "Room", 28)
+    parts.append(rod("Brush", (dx * 0.4, 0.03, dz), (dx + lean, h, dz * 2), 0.0035, "oakV", None, 8))
+    parts.append(lump("Bristle", (dx + lean * 1.08, h + 0.016, dz * 2), (0.018, 0.045, 0.018), "clay", None, 0.001))
+thing("Brushes", "brushes", "stoneware", (-0.93, WIN[2] + 0.0025, -2.06), parts)
+thing("Bottle", "bottle", "stoneware", (-0.20, WIN[2] + 0.0025, -2.07), [lathe("Bottle", O, thrown([(0, 0), (0.045, 0), (0.055, 0.03), (0.05, 0.10), (0.02, 0.15), (0.015, 0.20), (0.021, 0.215), (0.015, 0.215), (0.01, 0.15), (0, 0.15)]), "stoneware", None, 48)])
+thing("Cup", "cup", "cream", (-0.33, WIN[2] + 0.0025, -2.03), [lathe("Cup", O, thrown([(0, 0), (0.024, 0), (0.026, 0.008), (0.036, 0.03), (0.039, 0.07), (0.036, 0.07), (0.032, 0.03), (0, 0.012)]), "cream", None, 44)])
 
 # the shelf that fills up, on the right hand wall
 SHELF_Y = (1.02, 1.38, 1.74)
@@ -348,12 +421,15 @@ VASE = [(0, 0), (0.042, 0), (0.062, 0.05), (0.066, 0.10), (0.045, 0.16), (0.03, 
 CYL = [(0, 0), (0.045, 0), (0.047, 0.01), (0.044, 0.12), (0.046, 0.13), (0.041, 0.13), (0.04, 0.012), (0, 0.012)]
 for y in (0.62, 1.05, 1.48):
     box("WareBoard", (-1.83, y - 0.014, -0.5), (0.3, 0.028, 2.1), "oakD", "Room", 0.004, wobble=0.003)
-    z = -1.42
-    while z < 0.42:
-        shape = random.choice((BOWL, BOWL, VASE, CYL))
+    z = -1.38
+    while z < 0.40:
+        kind, shape = random.choice((("bowl", BOWL), ("bowl", BOWL), ("vase", VASE), ("beaker", CYL)))
         k = random.uniform(0.85, 1.15)
-        lathe("Ware", (-1.83 + random.uniform(-0.03, 0.03), y, z), [(r * k, h * k * random.uniform(0.97, 1.03)) for r, h in shape], random.choice(("clay", "clay", "cream", "stoneware")), "Room", 24, tone=0.3)
-        z += random.uniform(0.17, 0.27)
+        tall = random.uniform(0.97, 1.03)
+        look = random.choice(("clay", "clay", "cream", "stoneware"))
+        part = lathe("Ware", (0, 0, 0), thrown([(r * k, h * k * tall) for r, h in shape]), look, None, 40)
+        thing(f"Ware{len(THINGS):02d}", kind, look, (-1.83 + random.uniform(-0.03, 0.03), y, z), [part], random.uniform(0, 6))
+        z += random.uniform(0.19, 0.28)
 for z in (-1.45, 0.45):
     box("Post", (-1.95, 0.85, z), (0.05, 1.7, 0.05), "oakV", "Room", 0.004)
     box("Post", (-1.71, 0.85, z), (0.05, 1.7, 0.05), "oakV", "Room", 0.004)
@@ -361,10 +437,33 @@ for z in (-1.45, 0.45):
 # clay in sacks, a stool
 for c, s in (((0.28, 0.11, -1.68), (0.42, 0.22, 0.34)), ((0.30, 0.30, -1.70), (0.40, 0.21, 0.32)), ((-0.18, 0.11, -1.66), (0.36, 0.22, 0.36))):
     lump("Sack", c, s, "sack", "Room", 0.035)
-lathe("Stool", (0.1, 0.50, 0.78), [(0, 0), (0.15, 0), (0.165, 0.012), (0.165, 0.032), (0.155, 0.04), (0, 0.034)], "oak", "Room", 40)
+parts = [lathe("Stool", (0, 0.50, 0), [(0, 0), (0.15, 0), (0.165, 0.012), (0.165, 0.032), (0.155, 0.04), (0, 0.034)], "oak", None, 56)]
 for t in range(3):
     a = t / 3 * math.tau + 0.4
-    rod("StoolLeg", (0.1 + math.cos(a) * 0.09, 0.5, 0.78 + math.sin(a) * 0.09), (0.1 + math.cos(a) * 0.19, 0, 0.78 + math.sin(a) * 0.19), 0.014, "oakV", "Room", 10)
+    parts.append(rod("StoolLeg", (math.cos(a) * 0.09, 0.5, math.sin(a) * 0.09), (math.cos(a) * 0.17, 0, math.sin(a) * 0.17), 0.014, "oakV", None, 12))
+thing("Stool", "stool", "oak", (0.1, 0, 0.78), parts)
+
+# the wall behind the visitor: the way in, aprons on hooks, boards and a crate
+DX = 0.95
+for i in range(5):
+    box("DoorPlank", (DX - 0.36 + 0.18 * i, 1.02, Z1 - 0.035), (0.174, 2.0, 0.035), "paint", "Room", 0.005, tone=0.25)
+for y in (0.32, 1.72):
+    box("DoorLedge", (DX, y, Z1 - 0.065), (0.86, 0.13, 0.028), "paint", "Room", 0.005)
+for x in (DX - 0.50, DX + 0.50):
+    box("DoorPost", (x, 1.04, Z1 - 0.04), (0.09, 2.1, 0.08), "oakV", "Room", 0.006)
+box("DoorHead", (DX, 2.11, Z1 - 0.04), (1.12, 0.10, 0.08), "oak", "Room", 0.006)
+rod("Latch", (DX - 0.36, 0.98, Z1 - 0.10), (DX - 0.36, 1.12, Z1 - 0.10), 0.009, "iron", "Room", 12)
+box("Rail", (-0.75, 1.72, Z1 - 0.02), (1.5, 0.10, 0.03), "oak", "Room", 0.006)
+for x in (-1.32, -0.94, -0.56, -0.18):
+    rod("Peg", (x, 1.72, Z1 - 0.03), (x, 1.745, Z1 - 0.12), 0.010, "oak", "Room", 12)
+cloth("Apron", (-1.32, 1.735, Z1), 0.46, 0.92, "sack", 3.0, taper=0.55)
+cloth("Apron", (-0.56, 1.735, Z1), 0.44, 0.86, "paint", 2.6, taper=0.6)
+cloth("Towel", (-0.18, 1.735, Z1), 0.22, 0.5, "cream", 2.0, depth=0.02, taper=0.3)
+for i, (x, h) in enumerate(((-1.86, 1.7), (-1.80, 1.55), (-1.72, 1.8))):
+    box("Leaning", (x, h / 2, Z1 - 0.10 - 0.05 * i), (0.26, h, 0.022), "oakV", "Room", 0.004, tone=0.3)
+for y in (0.06, 0.17, 0.28):
+    box("Crate", (0.06, y, Z1 - 0.24), (0.52, 0.09, 0.36), "oak", "Room", 0.006, tone=0.3)
+lump("Sack", (0.02, 0.40, Z1 - 0.24), (0.44, 0.2, 0.32), "sack", "Room", 0.035)
 
 # the wheel ------------------------------------------------------------
 
@@ -383,10 +482,12 @@ PAN = 0.683
 lathe("Pan", (0, PAN, 0), [(0, 0), (0.262, 0), (0.274, 0.008), (0.284, 0.042), (0.290, 0.047), (0.286, 0.052), (0.277, 0.047), (0.267, 0.014), (0.256, 0.006), (0.03, 0.006), (0, 0.006)], "pan", "Near", 72)
 rod("Shaft", (0, 0.04, 0), (0, HEAD - 0.02, 0), 0.018, "iron", "Near", 16)
 lathe("Flywheel", (0, 0.10, 0), [(0, 0), (0.35, 0), (0.365, 0.015), (0.365, 0.085), (0.35, 0.10), (0, 0.10)], "stone", "Near", 56)
-lathe("Bowl", (0.47, 0.683, -0.16), [(0, 0), (0.045, 0), (0.05, 0.01), (0.075, 0.04), (0.088, 0.075), (0.085, 0.078), (0.081, 0.075), (0.07, 0.056), (0, 0.056)], "stoneware", "Near", 40)
-lump("Sponge", (0.40, 0.70, 0.04), (0.085, 0.042, 0.065), "sponge", "Near", 0.006)
-box("Rib", (0.50, 0.688, 0.12), (0.11, 0.008, 0.05), "oak", "Near", 0.003, turn=0.5)
-rod("Needle", (0.38, 0.689, 0.20), (0.52, 0.689, 0.235), 0.006, "oak", "Near", 8)
+DECK = 0.6845
+water = lathe("Water", (0, 0.055, 0), [(0.0715, 0), (0, 0.0006)], "stoneware", None, 48)
+thing("Bowl", "water bowl", "stoneware", (0.47, DECK, -0.16), [lathe("Bowl", (0, 0, 0), thrown([(0, 0), (0.045, 0), (0.05, 0.01), (0.075, 0.04), (0.088, 0.075), (0.085, 0.078), (0.081, 0.075), (0.066, 0.040), (0.040, 0.014), (0, 0.010)]), "stoneware", None, 56), water])
+thing("Sponge", "sponge", "sponge", (0.40, DECK, 0.04), [lump("Sponge", (0, 0.017, 0), (0.085, 0.042, 0.065), "sponge", None, 0.006)])
+thing("Rib", "rib", "oak", (0.50, DECK, 0.12), [box("Rib", (0, 0.005, 0), (0.11, 0.008, 0.05), "oak", None, 0.003)], 0.5)
+thing("Needle", "needle", "oak", (0.45, DECK, 0.22), [rod("Needle", (-0.07, 0.006, 0), (0.03, 0.006, 0), 0.006, "oak", None, 12), rod("Pin", (0.03, 0.006, 0), (0.075, 0.006, 0), 0.0012, "iron", None, 6)], -0.25)
 
 # glaze bench and crock ------------------------------------------------
 
@@ -397,7 +498,7 @@ for x in (-1.14, -0.58):
     for z in (-0.14, 0.24):
         box("BenchLeg", (x, 0.212, z), (0.06, 0.424, 0.06), "oakV", "Near", 0.006)
 lathe("Crock", CROCK, [(0, 0), (0.155, 0), (0.165, 0.01), (0.182, 0.10), (0.186, 0.20), (0.182, 0.245), (0.188, 0.258), (0.186, 0.270), (0.176, 0.272), (0.168, 0.262), (0.170, 0.20), (0.166, 0.10), (0.15, 0.02), (0, 0.016)], "stoneware", "Near", 72)
-lathe("Tub", (-0.58, 0.46, -0.10), [(0, 0), (0.04, 0), (0.046, 0.07), (0.048, 0.075), (0.043, 0.075), (0.04, 0.05), (0, 0.05)], "cream", "Near", 32)
+thing("Tub", "tub", "cream", (-0.58, 0.4615, -0.10), [lathe("Tub", (0, 0, 0), thrown([(0, 0), (0.04, 0), (0.046, 0.07), (0.048, 0.075), (0.043, 0.075), (0.04, 0.05), (0, 0.05)]), "cream", None, 44)])
 
 # the kiln -------------------------------------------------------------
 
@@ -488,17 +589,6 @@ for y in (0.63, 0.75):
 door_parts = GROUPS["Near"][before:]
 
 
-def join(obs, name):
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in obs:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = obs[0]
-    bpy.ops.object.join()
-    ob = bpy.context.view_layer.objects.active
-    ob.name = ob.data.name = name
-    return ob
-
-
 DOOR = join(door_parts, "KilnDoor")
 NEAR = join([o for o in GROUPS["Near"][:before]], "Near")
 ROOM = join(GROUPS["Room"], "Room")
@@ -581,6 +671,8 @@ def camera(pos, look, fov=30):
 
 
 if "preview" in STAGES:
+    for o, t in zip(GROUPS["Things"], THINGS):
+        o.location, o.rotation_euler.z = b(*t["home"]), t["turn"]
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.exposure = 0.6
     scene.cycles.samples = 14
@@ -591,6 +683,7 @@ if "preview" in STAGES:
         ((0.1, 1.45, 0.25), (1.86, 1.38, 0.2), 40, 640, 420),
         ((0.75, 0.9, 0.3), (1.05, 0.75, -0.95), 34, 640, 420),
         ((-0.6, 1.1, 1.2), (-0.86, 0.72, 0.05), 32, 640, 420),
+        ((0.2, 1.5, -0.6), (-0.1, 1.05, 3.4), 52, 800, 500),
     )):
         if f"p{i}" not in ARGS and any(a.startswith("p") and a[1:].isdigit() for a in ARGS):
             continue
@@ -601,8 +694,14 @@ if "preview" in STAGES:
 
 # ---------------------------------------------------------------- unwrap, export, bake
 
+for o in GROUPS["Things"]:
+    o.location, o.rotation_euler.z = (0, 0, 0), 0
+if "bake" in STAGES or "env" in STAGES:
+    for o in GROUPS["Things"]:
+        o.hide_render = True
+
 if "model" in STAGES or "bake" in STAGES:
-    for obs, margin in (((ROOM,), 0.0012), ((NEAR, DOOR), 0.004)):
+    for obs, margin in (((ROOM,), 0.0025), ((NEAR, DOOR), 0.004)):
         bpy.ops.object.select_all(action="DESELECT")
         for o in obs:
             while o.data.uv_layers:
@@ -624,6 +723,16 @@ if "model" in STAGES:
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "studio.glb"), use_selection=True, export_normals=False,
                               export_materials="NONE", export_attributes=False, export_vertex_color="NONE", export_yup=True)
+
+    # loose things keep their normals, because the browser lights them
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in GROUPS["Things"]:
+        o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "things.glb"), use_selection=True, export_normals=True, export_texcoords=False,
+                              export_materials="NONE", export_attributes=False, export_vertex_color="NONE", export_yup=True)
+    with open(os.path.join(HERE, "..", "..", "src", "experience", "things.json"), "w") as out:
+        json.dump(THINGS, out, indent=1)
+        out.write("\n")
 
 if "bake" in STAGES:
     # light is soft, so it gets half the pixels of the surfaces and more rays
@@ -679,7 +788,7 @@ if "env" in STAGES:
     for o in (sun, sky, back):
         o.hide_render = False
     sky.visible_camera = False
-    for name, p in (("env-wheel", (0, 0.92, 0.02)), ("env-shelf", (1.35, 1.36, 0.2))):
+    for name, p in (("env-wheel", (0, 0.92, 0.02)), ("env-shelf", (1.35, 1.36, 0.2)), ("env-ware", (-1.5, 1.1, -0.4)), ("env-sill", (-0.6, 1.1, -1.85)), ("env-back", (0.0, 1.2, 2.0))):
         cam = camera(p, (p[0] + 1, p[1], p[2]))
         cam.data.type = "PANO"
         cam.data.panorama_type = "EQUIRECTANGULAR"

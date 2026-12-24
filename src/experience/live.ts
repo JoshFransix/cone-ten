@@ -28,11 +28,19 @@ export const live = {
   door: 0,
   shimmer: 0,
   room: 1,
+  /** the room again, dimmed a little while something is in the visitor's hand */
+  backdrop: 1,
+  /** where the kiln door is being pushed to when the firing isn't moving it, degrees */
+  doorGoal: 0,
+
+  /** looking around: turned, raised and closer than the shot, each easing to its goal */
+  look: { yaw: 0, pitch: 0, zoom: 0, yawGoal: 0, pitchGoal: 0, zoomGoal: 0, yawSpeed: 0, pitchSpeed: 0 },
+  /** how far the visitor has walked in from the door, seconds of the opening shot */
+  walk: 0,
   melt: 0,
   crackle: 0,
 
-  /** drag to turn the pot on the shelf */
-  turn: 0.6,
+  /** how fast the pot on the shelf is still turning after a flick */
   turnSpeed: 0,
 };
 

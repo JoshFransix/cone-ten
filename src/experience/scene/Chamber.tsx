@@ -6,15 +6,18 @@ import { KILN } from '../layout';
 import { live } from '../live';
 
 const HALF = KILN.half - 0.001;
+// proud of the baked floor, or the two flicker
+const FLOOR = KILN.foot + 0.006;
+const POT_Z = KILN.potZ - 0.02;
 
 /** The inside of the kiln: an arched tunnel with a back wall and a floor. */
 function chamberGeometry() {
-  const outline: [number, number][] = [[HALF, KILN.foot]];
+  const outline: [number, number][] = [[HALF, FLOOR]];
   for (let i = 0; i <= 20; i++) {
     const a = (i / 20) * Math.PI;
     outline.push([HALF * Math.cos(a), KILN.spring + HALF * Math.sin(a)]);
   }
-  outline.push([-HALF, KILN.foot], [HALF, KILN.foot]);
+  outline.push([-HALF, FLOOR], [HALF, FLOOR]);
   const front = KILN.front + 0.004;
   const position: number[] = [];
   const run: number[] = [];
@@ -77,6 +80,13 @@ const brickShader = {
       float heat = uHeat * (0.44 + 0.20 * inward + 0.10 * tone + 0.20 * (grain - 0.5) + lick) * mix(0.84, 1.0, joint);
       vec3 cold = mix(vec3(0.05, 0.032, 0.024), vec3(0.15, 0.095, 0.065), grain * 0.6 + tone * 0.4) * mix(0.35, 1.0, joint);
       cold *= (0.05 + 0.35 * (1.0 - inward) * (1.0 - inward)) * uRoom;
+      // dim in the corners and under the kiln shelf
+      vec2 off = abs(vWorld.xz - vec2(${KILN.x.toFixed(3)}, ${POT_Z.toFixed(3)})) - vec2(0.2, 0.21);
+      float under = smoothstep(0.05, -0.05, max(off.x, off.y)) * smoothstep(${KILN.shelfY.toFixed(3)}, ${(KILN.shelfY - 0.03).toFixed(3)}, vWorld.y);
+      float low = smoothstep(0.0, 0.10, vWorld.y - ${FLOOR.toFixed(3)});
+      float side = smoothstep(0.0, 0.09, ${HALF.toFixed(3)} - abs(vWorld.x - ${KILN.x.toFixed(3)}));
+      float deep = smoothstep(0.0, 0.12, vWorld.z - ${KILN.back.toFixed(3)});
+      cold *= (1.0 - 0.8 * under) * mix(0.5, 1.0, max(low * side, max(low * deep, side * deep)));
       gl_FragColor = vec4(cold + ember(heat), 1.0);
     }`,
 };
@@ -103,18 +113,17 @@ export function Chamber() {
     for (const m of materials) {
       m.uniforms.uHeat.value = live.heat;
       m.uniforms.uTime.value = state.clock.elapsedTime;
-      m.uniforms.uRoom.value = live.room;
+      m.uniforms.uRoom.value = live.backdrop;
     }
   });
-  const z = (KILN.potZ - 0.02) as number;
   return (
     <>
       <mesh geometry={geometry} material={materials[0]} />
-      <mesh position={[KILN.x, KILN.shelfY - 0.012, z]} material={materials[1]}>
+      <mesh position={[KILN.x, KILN.shelfY - 0.012, POT_Z]} material={materials[1]}>
         <boxGeometry args={[0.4, 0.024, 0.42]} />
       </mesh>
       {[-0.15, 0.15].map((x) => (
-        <mesh key={x} position={[KILN.x + x, 0.454, z]} material={materials[1]}>
+        <mesh key={x} position={[KILN.x + x, 0.454, POT_Z]} material={materials[1]}>
           <boxGeometry args={[0.045, 0.068, 0.3]} />
         </mesh>
       ))}
