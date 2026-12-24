@@ -13,6 +13,8 @@ npm install
 npm run dev
 ```
 
+Then open http://localhost:5001. Needs Node 20.9 or newer.
+
 `npm run build`, `npm run typecheck` and `npm run lint` do what they say.
 
 ## How it works
