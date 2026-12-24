@@ -3,6 +3,7 @@
     "dusk": 1.2,
     "fire": 0.6
   },
+  "version": "16eabc4687",
   "files": {
     "env-back.hdr": 27239,
     "env-shelf-full.hdr": 397676,

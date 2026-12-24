@@ -83,7 +83,7 @@ export async function loadStudio(tier: Tier, base: string, onProgress: (fraction
   const total = Object.values(names).reduce((sum, name) => sum + manifest.files[name as FileName], 0);
   let got = 0;
   const get = (name: string) =>
-    fetchBytes(base + name, (n) => {
+    fetchBytes(`${base}${name}?v=${manifest.version}`, (n) => {
       got += n;
       onProgress(Math.min(1, got / total));
     });

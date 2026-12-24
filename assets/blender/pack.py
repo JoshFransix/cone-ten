@@ -6,6 +6,7 @@ Turns what studio.py wrote to assets/baked into what the site loads.
 Needs the same `bpy` module, for reading EXR, plus Pillow.
 """
 import json
+import hashlib
 import os
 import shutil
 
@@ -111,7 +112,13 @@ for name in ("env-ware", "env-sill", "env-back"):
     image.save()
 
 files = {f: os.path.getsize(os.path.join(PUBLIC, f)) for f in sorted(os.listdir(PUBLIC)) if f != "still.webp"}
+# goes on the end of every address, so browsers never mix an old model with new light
+mark = hashlib.sha256()
+for f in files:
+    with open(os.path.join(PUBLIC, f), "rb") as part:
+        mark.update(part.read())
+version = mark.hexdigest()[:10]
 with open(os.path.join(ROOT, "src", "experience", "manifest.json"), "w") as out:
-    json.dump({"range": RANGE, "files": files}, out, indent=2)
+    json.dump({"range": RANGE, "version": version, "files": files}, out, indent=2)
     out.write("\n")
 print(files)
