@@ -1,10 +1,11 @@
+import type { GlazeId } from './clay/glazes';
 import type { PotShape } from './clay/Clay';
 
 export type KeptPot = {
   id: number;
   made: number;
   seed: number;
-  glaze: 'ash';
+  glaze: GlazeId;
   glazeLine: number;
   height: number;
   wall: number;
@@ -45,11 +46,11 @@ export const keepPot = (pot: Omit<KeptPot, 'id'>) => run('readwrite', (s) => s.a
 
 export const breakPot = (id: number) => run('readwrite', (s) => s.delete(id));
 
-export function describe(shape: PotShape, seed: number, glazeLine: number): Omit<KeptPot, 'id'> {
+export function describe(shape: PotShape, seed: number, glaze: GlazeId, glazeLine: number): Omit<KeptPot, 'id'> {
   return {
     made: Date.now(),
     seed,
-    glaze: 'ash',
+    glaze,
     glazeLine,
     height: shape.height,
     wall: shape.wall,

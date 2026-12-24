@@ -3,11 +3,12 @@ import { useEffect } from 'react';
 import { Box3, Plane, Raycaster, Vector2, Vector3, type Object3D, type PerspectiveCamera } from 'three';
 import type { Place } from '../camera/places';
 import { PLACES } from '../camera/places';
+import { GLAZE_LIST, GLAZES } from '../clay/glazes';
 import { MARK, track } from '../camera/timeline';
 import { KILN, WHEEL } from '../layout';
 import { live } from '../live';
 import { clamp, smoothstep } from '../math';
-import { choose, cutThrough, getSession, go, liftFromGlaze, pickUp, pushDoor, putBack } from '../session';
+import { choose, cutThrough, getSession, go, liftFromGlaze, pickGlaze, pickUp, pushDoor, putBack, sampleId } from '../session';
 import { bodies } from '../things/bodies';
 import type { Body } from '../things/Body';
 import { NAMES } from '../things/names';
@@ -34,6 +35,8 @@ const SPOTS: { place: Place; box: Box3 }[] = [
 const DOOR = box(KILN.x - 0.3, KILN.foot, -0.95, KILN.x + 0.3, 1.1, -0.85);
 
 type Grip = 'clay' | 'wire' | 'dip' | 'turn' | 'look' | 'carry' | 'roll';
+
+const sampleOf = (body: Body) => GLAZE_LIST.find((g) => body.id === sampleId(g));
 
 /** Turns the pointer, the wheel and the arrow keys into work on the pot or a look around the room. */
 export function Hands() {
@@ -148,6 +151,8 @@ export function Hands() {
       if (!what) return '';
       if ('door' in what) return live.doorGoal > 1 ? 'Close the kiln' : 'Open the kiln';
       if ('place' in what) return PLACES[what.place].name;
+      const sample = sampleOf(what.body);
+      if (sample) return GLAZES[sample].name;
       return what.body.fixed ? 'Your pot' : (NAMES[what.body.kind]?.name ?? '');
     };
 
@@ -217,7 +222,9 @@ export function Hands() {
           drawWire(event);
         } else if (stage === 'dip') {
           const p = track.pot.value.position;
-          if (near(event, p.x, p.y, p.z, 0.24, 0.32)) {
+          under = find(event);
+          const cup = under && 'body' in under && sampleOf(under.body);
+          if (!cup && near(event, p.x, p.y, p.z, 0.24, 0.32)) {
             dipFrom = hit.y;
             dipStart = live.dipGoal;
             grip = 'dip';
@@ -374,9 +381,11 @@ export function Hands() {
       if (!under) return;
       if ('body' in under) {
         const id = under.body.id;
-        const kept = under.body.fixed ? Number(id.slice(4)) : null;
+        const sample = sampleOf(under.body);
+        const kept = under.body.fixed && !sample ? Number(id.slice(4)) : null;
         // the first tap on a kept pot walks up to it, the next picks it up
         if (kept !== null && stage === 'shelf' && (getSession().chosen !== kept || getSession().place !== null)) choose(kept);
+        else if (sample) pickGlaze(sample);
         else pickUp(id);
       } else if ('door' in under) pushDoor();
       else if (stage !== 'door') go(under.place);

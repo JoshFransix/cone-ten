@@ -16,6 +16,7 @@ import { Drops } from './scene/Drops';
 import { Hands } from './scene/Hands';
 import { HeroPot } from './scene/HeroPot';
 import { Light } from './scene/Light';
+import { Samples } from './scene/Samples';
 import { Shelf } from './scene/Shelf';
 import { Studio } from './scene/Studio';
 import { Wheel } from './scene/Wheel';
@@ -92,6 +93,7 @@ function Lit({ assets, shadow, segments }: { assets: StudioAssets; shadow: numbe
     <>
       <Light probes={probes} shadow={shadow} />
       <Things geometry={assets.things} probes={probes} />
+      <Samples probes={probes} />
       <Shelf segments={segments} probes={probes} />
     </>
   );

@@ -9,7 +9,14 @@ export const WINDOW = { x0: -1.15, x1: -0.05, y0: 0.92, y1: 2.22, z: -2.21 } as 
 /** The way the last sun travels through the window. */
 export const SUN = [0.2755, -0.2847, 0.9182] as const;
 
-export const CROCK = { x: -0.86, z: 0.05, level: 0.665, radius: 0.169, depth: 0.185 } as const;
+export const CROCK = { x: -0.86, z: 0.05, level: 0.665, rim: 0.724, radius: 0.169, depth: 0.185 } as const;
+
+/** The fired cups that show what each glaze does, on the glaze bench beside the bucket. */
+export const SAMPLES: [number, number, number][] = [
+  [-0.588, 0.4615, -0.15],
+  [-0.572, 0.4615, -0.062],
+  [-0.562, 0.4615, 0.028],
+];
 
 export const KILN = {
   x: 1.1,

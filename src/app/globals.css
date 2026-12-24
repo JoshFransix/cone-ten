@@ -206,6 +206,70 @@ button:disabled {
   background: rgb(15 9 7 / 0.7);
 }
 
+.glazes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 10px;
+}
+
+.glazes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--ink-soft);
+}
+
+.glazes button[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.dab {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  outline: 1px solid transparent;
+  outline-offset: 3px;
+  transition: outline-color 0.3s;
+}
+
+.glazes button[aria-pressed='true'] .dab {
+  outline-color: var(--ink);
+}
+
+.dab.ash {
+  background: radial-gradient(circle at 40% 62%, #4b6a6c, #a7a184 48%, #8a5232 96%);
+}
+
+.dab.celadon {
+  background: radial-gradient(circle at 40% 62%, #56877a, #8fae98 55%, #b3ad8f 98%);
+}
+
+.dab.tenmoku {
+  background: radial-gradient(circle at 40% 62%, #120c0b, #2a1711 58%, #9a4b22 98%);
+}
+
+.card .note {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+}
+
+.link {
+  flex-basis: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ink-soft);
+  border-radius: 3px;
+  background: rgb(15 9 7 / 0.6);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  pointer-events: auto;
+}
+
 .places {
   display: flex;
   gap: 4px;

@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { GLAZE_LIST, GLAZES } from '../clay/glazes';
 import { PLACE_LIST, PLACES, workPlace, type Place } from '../camera/places';
 import { live } from '../live';
+import { linkTo } from '../share';
+import type { KeptPot } from '../shelfStore';
 import { setSound } from '../sound/Sound';
 import things from '../things.json';
 import { NAMES } from '../things/names';
@@ -10,9 +13,11 @@ import {
   chooseNext,
   cutThrough,
   go,
+  keepGift,
   liftFromGlaze,
   makeAnother,
   onShelf,
+  pickGlaze,
   pickUp,
   pushDoor,
   putBack,
@@ -24,6 +29,8 @@ import {
   visitShelf,
   type Stage,
 } from '../session';
+
+const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 const cm = (metres: number) => (metres * 100).toFixed(1);
 
@@ -79,27 +86,87 @@ function ClayByKeyboard() {
   );
 }
 
+function Glazes() {
+  const glaze = useSession((s) => s.glaze);
+  const moving = useSession((s) => s.moving);
+  const stage = useSession((s) => s.stage);
+  return (
+    <>
+      <div className="glazes" role="group" aria-label="Glaze">
+        {GLAZE_LIST.map((g) => (
+          <button key={g} type="button" aria-pressed={g === glaze} disabled={moving && stage !== 'dip'} onClick={() => pickGlaze(g)}>
+            <span className={`dab ${g}`} aria-hidden />
+            {GLAZES[g].name}
+          </button>
+        ))}
+      </div>
+      <p className="note">{GLAZES[glaze].note}</p>
+    </>
+  );
+}
+
+/** Hands over a link to the pot, by the phone's own share sheet where there is one. */
+function Send({ pot }: { pot: KeptPot }) {
+  const [told, setTold] = useState<'copied' | 'show' | null>(null);
+  const link = linkTo(pot);
+  const send = async () => {
+    if (matchMedia('(pointer: coarse)').matches && navigator.share) {
+      try {
+        await navigator.share({ title: 'A pot from Cone Ten', url: link });
+        return;
+      } catch (error) {
+        if ((error as Error).name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(link);
+      setTold('copied');
+    } catch {
+      setTold('show');
+    }
+  };
+  return (
+    <>
+      <button type="button" onClick={() => void send()}>
+        {told === 'copied' ? 'Link copied' : 'Send it'}
+      </button>
+      {told === 'show' ? <input className="link" readOnly autoFocus value={link} aria-label="Link to this pot" onFocus={(e) => e.target.select()} /> : null}
+      <span className="sr" role="status">
+        {told === 'copied' ? 'Link copied' : ''}
+      </span>
+    </>
+  );
+}
+
 function Shelf() {
   const pots = useSession((s) => s.pots);
   const chosen = useSession((s) => s.chosen);
   const fresh = useSession((s) => s.fresh);
   const saved = useSession((s) => s.saved);
   const moving = useSession((s) => s.moving);
+  const gift = useSession((s) => s.gift);
   const [asked, setAsked] = useState<number | null>(null);
   const number = pots.findIndex((p) => p.id === chosen) + 1;
   const pot = pots[number - 1];
   if (!pot) return null;
   const made = new Date(pot.made).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const sent = gift === pot.id;
   return (
     <>
-      <h2>{fresh === pot.id ? 'Out of the fire' : `Pot no. ${number}`}</h2>
+      <h2>{sent ? 'A pot for you' : fresh === pot.id ? 'Out of the fire' : `Pot no. ${number}`}</h2>
       <p>
-        {fresh === pot.id ? `Pot no. ${number}. ` : ''}Ash glaze, {cm(pot.height)} cm tall, made {made}. Drag it to turn it, or tap it to pick it up.
+        {fresh === pot.id ? `Pot no. ${number}. ` : ''}
+        {capital(GLAZES[pot.glaze].called)}, {cm(pot.height)} cm tall, made {made}. Drag it to turn it, or tap it to pick it up.
         {saved ? '' : ' This browser would not save it, so it will be gone when you leave.'}
       </p>
       <div className="actions">
-        <button type="button" className="main" onClick={() => void makeAnother()} disabled={moving}>
-          Make another
+        {sent ? (
+          <button type="button" className="main" onClick={() => void keepGift()} disabled={moving}>
+            Keep it
+          </button>
+        ) : null}
+        <button type="button" className={sent ? undefined : 'main'} onClick={() => void makeAnother()} disabled={moving}>
+          {sent ? 'Make your own' : 'Make another'}
         </button>
         {onShelf(pots).length > 1 ? (
           <>
@@ -114,6 +181,7 @@ function Shelf() {
         <button type="button" disabled={moving} onClick={() => pickUp(`pot:${pot.id}`)}>
           Pick it up
         </button>
+        {sent ? null : <Send key={pot.id} pot={pot} />}
         <button
           type="button"
           disabled={moving}
@@ -174,7 +242,8 @@ function Step({ stage }: { stage: Stage }) {
       return (
         <>
           <h2>{moving ? 'To the glaze' : 'Drag down to dip it'}</h2>
-          <p>However deep you go is where the glaze will stop. It runs a little further in the fire.</p>
+          <p>However deep you go is where the glaze will stop.</p>
+          <Glazes />
           <div className="actions">
             <button
               type="button"
@@ -205,11 +274,13 @@ function Step({ stage }: { stage: Stage }) {
 
 function Welcome({ progress, still, onOpenAnyway }: { progress: number; still: boolean; onOpenAnyway: () => void }) {
   const stage = useSession((s) => s.stage);
+  const gift = useSession((s) => s.gift !== null);
+  const lost = useSession((s) => s.lost);
   const count = useSession((s) => s.pots.length);
   return (
     <>
       <h1>Cone Ten</h1>
-      <p className="lead">One lump of clay, one wheel and the last hour of light. Throw a pot, glaze it, fire it and put it on the shelf.</p>
+      {gift ? <p className="lead">Somebody made you a pot. It is on the shelf.</p> : lost ? <p className="lead">Part of that link is missing, so the pot did not arrive. Ask for it again, or make one yourself.</p> : <p className="lead">One lump of clay, one wheel and the last hour of light. Throw a pot, glaze it, fire it and put it on the shelf.</p>}
       {still ? null : (
         <p className="aside">
           <span className="mouse">Drag to look around, scroll to walk in. Most things can be picked up.</span>
@@ -227,10 +298,15 @@ function Welcome({ progress, still, onOpenAnyway }: { progress: number; still: b
           </p>
         ) : (
           <>
-            <button type="button" className="main" onClick={() => void sitDown()}>
+            {gift ? (
+              <button type="button" className="main" onClick={() => void visitShelf()}>
+                See your pot
+              </button>
+            ) : null}
+            <button type="button" className={gift ? undefined : 'main'} onClick={() => void sitDown()}>
               Sit down at the wheel
             </button>
-            {count > 0 ? (
+            {count > 0 && !gift ? (
               <button type="button" onClick={() => void visitShelf()}>
                 See your shelf ({count})
               </button>
@@ -244,7 +320,7 @@ function Welcome({ progress, still, onOpenAnyway }: { progress: number; still: b
 
 const VISITS: Record<Place, { title: string; note: string }> = {
   wheel: { title: 'The wheel', note: 'A kick wheel with a stone flywheel. The tools beside it are all loose, so move them where you like them.' },
-  glaze: { title: 'The glaze', note: 'Ash glaze, mixed to the thickness of cream. Pots go in upside down.' },
+  glaze: { title: 'The glaze', note: 'Mixed to the thickness of cream. The small cups show how each one comes out of the fire. Tap one to use it.' },
   kiln: { title: 'The kiln', note: 'Firebrick, an iron door and a peephole. Tap the door to see inside.' },
   shelf: { title: 'The shelf', note: 'Room for fifteen. Tap a pot to pick it up.' },
   rack: { title: 'The drying rack', note: 'Last week’s work, too damp to fire. Pick anything up, or drag it somewhere else.' },
@@ -267,6 +343,7 @@ function Visit({ place }: { place: Place }) {
     <>
       <h2>{VISITS[place].title}</h2>
       <p>{place === 'shelf' && empty ? 'Nothing on it yet. Every pot you fire ends up here.' : VISITS[place].note}</p>
+      {place === 'glaze' && stage !== 'fire' ? <Glazes /> : null}
       <div className="actions">
         {work ? (
           <button type="button" className="main" onClick={() => go(work)}>
@@ -293,7 +370,7 @@ function InHand({ id }: { id: string }) {
   const pots = useSession((s) => s.pots);
   const at = pots.findIndex((p) => `pot:${p.id}` === id);
   const kind = things.find((t) => t.name === id)?.kind;
-  const about = at >= 0 ? { name: `Pot no. ${at + 1}`, note: `One of yours. ${cm(pots[at].height)} cm tall, ash glaze.` } : kind ? NAMES[kind] : null;
+  const about = at >= 0 ? { name: `Pot no. ${at + 1}`, note: `One of yours. ${cm(pots[at].height)} cm tall, ${GLAZES[pots[at].glaze].called}.` } : kind ? NAMES[kind] : null;
   return (
     <>
       <h2>{about?.name}</h2>
@@ -349,6 +426,12 @@ export function Overlay(props: { progress: number; still: boolean; onOpenAnyway:
   const place = useSession((s) => s.place);
   const held = useSession((s) => s.held);
   const early = stage === 'loading' || stage === 'door';
+  useEffect(() => {
+    // a pot link opened over the studio only changes the end of the address
+    const arrive = () => location.hash.startsWith('#pot=') && location.reload();
+    addEventListener('hashchange', arrive);
+    return () => removeEventListener('hashchange', arrive);
+  }, []);
   const card = held ? `held ${held}` : early ? 'welcome' : place ? `at ${place}` : stage;
   return (
     <div className="overlay" data-stage={stage}>

@@ -21,6 +21,14 @@ const makeUniforms = () => ({
   uBody: { value: new Color(0.36, 0.355, 0.235) },
   uPool: { value: new Color(0.045, 0.115, 0.15) },
   uRaw: { value: new Color(0.6, 0.47, 0.38) },
+  uCover: { value: 0 },
+  uRun: { value: 1 },
+  uCells: { value: 82 },
+  uStain: { value: 0.72 },
+  uSpeck: { value: 0.55 },
+  uFur: { value: 0 },
+  /** height of the rim, for the streaks to start from */
+  uFurTop: { value: 0.1 },
 });
 
 const VERTEX_HEAD = /* glsl */ `
@@ -34,6 +42,7 @@ varying vec3 vRound;
 
 const FRAGMENT_HEAD = /* glsl */ `
 uniform float uWet, uGlazeLine, uMelt, uHeat, uCrackle, uSeed, uTouchY, uTouch;
+uniform float uCover, uRun, uCells, uStain, uSpeck, uFur, uFurTop;
 uniform vec3 uThin, uBody, uPool, uRaw;
 varying vec3 vObj;
 varying vec3 vPot;
@@ -108,6 +117,7 @@ const SURFACE = /* glsl */ `
   vec2 round2 = dir * 2.6 + uSeed * 3.0;
   float run = noise3(vec3(round2 * 1.7, 2.0));
   run = pow(run, 3.0) * 0.062 + noise3(vec3(round2 * 4.1, 7.0)) * 0.006;
+  run *= uRun;
   float lip = uGlazeLine + (noise3(vec3(round2, 1.0)) - 0.5) * 0.006;
   float edge = max(lip - run * uMelt, 0.005 + 0.004 * run);
   float over = vObj.y - edge;
@@ -121,21 +131,25 @@ const SURFACE = /* glsl */ `
   thick += smoothstep(0.03, 0.0, over) * (1.0 - inside) * 0.16;
   thick += inside * 0.12;
   thick -= smoothstep(0.55, 0.95, noise3(vec3(dir * 7.0, vObj.y * 9.0) + uSeed)) * 0.16;
-  potThick = clamp(thick, 0.0, 1.0);
+  potThick = clamp(thick + uCover, 0.0, 1.0);
 
   vec3 glass = mix(uThin, uBody, smoothstep(0.10, 0.42, potThick));
   glass = mix(glass, uPool, smoothstep(0.56, 0.98, potThick));
   glass *= 0.86 + 0.28 * noise3(seeded * 150.0);
-  glass = mix(glass, uThin * 0.6, speck * 0.55 * (1.0 - potThick));
+  // iron comes back out of a black glaze in fine streaks that follow the run
+  float comb = noise3(vec3(dir * 52.0, vObj.y * 9.0 + uSeed * 7.0)) * 0.65 + noise3(vec3(dir * 120.0, vObj.y * 16.0)) * 0.35;
+  float below = smoothstep(0.0, 0.02 + 0.04 * hand, uFurTop - vObj.y);
+  glass = mix(glass, uThin * 1.15, uFur * smoothstep(0.40, 0.72, comb) * (1.0 - below) * (1.0 - 0.6 * inside) * 0.85);
+  glass = mix(glass, uThin * 0.6, speck * uSpeck * (1.0 - potThick));
 
   potCrack = 0.0;
-  if (uCrackle > 0.001 && potGlaze > 0.0) {
-    vec3 warped = seeded * 82.0 + (cloud - 0.5) * 1.6;
-    float width = max(fwidth(vObj.x) + fwidth(vObj.y) + fwidth(vObj.z), 1e-5) * 82.0;
+  if (uCrackle * uCells > 0.001 && potGlaze > 0.0) {
+    vec3 warped = seeded * uCells + (cloud - 0.5) * 1.6;
+    float width = max(fwidth(vObj.x) + fwidth(vObj.y) + fwidth(vObj.z), 1e-5) * uCells;
     float line = 1.0 - smoothstep(0.018, 0.05 + width * 0.8, cracks(warped));
     float opened = smoothstep(0.0, 0.25, uCrackle * 1.25 - noise3(seeded * 14.0));
     potCrack = line * opened * smoothstep(0.12, 0.35, potThick) / (1.0 + width * 5.0);
-    glass = mix(glass, vec3(0.06, 0.035, 0.022), potCrack * 0.72);
+    glass = mix(glass, vec3(0.06, 0.035, 0.022), potCrack * uStain);
   }
   vec3 powder = uRaw * (0.86 + 0.2 * cloud) * (1.0 - 0.06 * ridge);
   vec3 coat = mix(powder, glass, uMelt);

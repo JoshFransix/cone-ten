@@ -58,6 +58,15 @@ export class Body {
     this.speed.set(0, 0, 0);
   }
 
+  /** A small jump on the spot, to show it has been noticed. */
+  hop() {
+    if (this.mode !== 'rest') return;
+    this.position.y += 0.001;
+    this.drop();
+    this.speed.y = 0.55;
+    cue('lift', 0.6, this.kind);
+  }
+
   hold() {
     if (this.mode === 'rest') this.spot.copy(this.position);
     this.mode = 'hold';

@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { InstancedMesh, MeshPhysicalMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
+import { GLAZES } from '../clay/glazes';
 import { track } from '../camera/timeline';
 import { CROCK, WHEEL } from '../layout';
 import { live } from '../live';
@@ -40,13 +41,14 @@ export function Drops() {
     const m = mesh.current;
     if (!m) return;
     const dt = Math.min(delta, 1 / 20);
-    const { stage } = getSession();
+    const { stage, glaze } = getSession();
     const clay = live.clay;
     const throwing = stage === 'throw' && clay.work > 0.12 && clay.touching > 0.4;
     const { x, y, z } = track.pot.value.position;
     const rimY = y - live.dip;
     const dripping = stage === 'fire' && live.deepest > 0 && track.pot.value.flip > 170 && rimY > CROCK.level + 0.004;
-    slip.color.set(dripping || stage === 'fire' ? 0x9c7f6b : 0x3b2117);
+    if (dripping || stage === 'fire') slip.color.setRGB(...GLAZES[glaze].wet[1]);
+    else slip.color.set(0x3b2117);
 
     pool.owed += (throwing ? clay.work * 46 : dripping ? 13 : 0) * dt;
     while (pool.owed >= 1) {

@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { workPlace, type Place } from './camera/places';
 import { MARK, track } from './camera/timeline';
+import type { GlazeId } from './clay/glazes';
 import { cue } from './cues';
 import { SHELF_SLOTS } from './layout';
 import { clearPot, live } from './live';
 import { bodies } from './things/bodies';
+import { brokenLink, forgetLink, sentPot } from './share';
 import { breakPot, describe, keepPot, loadPots, type KeptPot } from './shelfStore';
 
 export type Stage = 'loading' | 'door' | 'throw' | 'cut' | 'dip' | 'fire' | 'shelf';
@@ -23,6 +25,12 @@ export type Session = {
   place: Place | null;
   /** the thing in their hand */
   held: string | null;
+  /** what is in the bucket */
+  glaze: GlazeId;
+  /** id of a pot that came in a link and has not been kept yet */
+  gift: number | null;
+  /** true when a pot link arrived with part of it missing */
+  lost: boolean;
   /** false when the browser refused to store the shelf */
   saved: boolean;
 };
@@ -36,6 +44,9 @@ let session: Session = {
   seed: Math.random(),
   place: null,
   held: null,
+  glaze: 'ash',
+  gift: null,
+  lost: false,
   saved: true,
 };
 const listeners = new Set<() => void>();
@@ -71,7 +82,20 @@ export async function ready() {
   } catch {
     saved = false;
   }
-  set({ stage: 'door', pots, saved, chosen: pots.at(-1)?.id ?? null });
+  const sent = sentPot();
+  const lost = brokenLink();
+  if (lost) forgetLink();
+  let gift: number | null = null;
+  if (sent) {
+    // opening your own link again should not hand you a second copy
+    const same = pots.find((p) => p.made === sent.made || (Math.floor(p.made / 1000) * 1000 === sent.made && Math.abs(p.seed - sent.seed) < 1e-4));
+    if (same) forgetLink();
+    else {
+      gift = -Date.now();
+      pots = [...pots, { ...sent, id: gift }];
+    }
+  }
+  set({ stage: 'door', pots, saved, gift, lost, chosen: pots.at(-1)?.id ?? null });
 }
 
 export async function sitDown() {
@@ -114,7 +138,7 @@ export async function liftFromGlaze() {
   await play(MARK.loaded, MARK.peak);
   await play(MARK.peak, MARK.opened);
   await play(MARK.opened, MARK.swap);
-  const kept = describe(live.clay.snapshot(), session.seed, live.glazeLine);
+  const kept = describe(live.clay.snapshot(), session.seed, session.glaze, live.glazeLine);
   let id = -Date.now();
   let saved = session.saved;
   try {
@@ -154,13 +178,31 @@ export async function smash(id: number) {
   cue('smash');
   putBack();
   const pots = session.pots.filter((p) => p.id !== id);
-  set({ pots, chosen: pots.at(-1)?.id ?? null, fresh: session.fresh === id ? null : session.fresh });
+  if (id === session.gift) forgetLink();
+  set({ pots, gift: session.gift === id ? null : session.gift, chosen: pots.at(-1)?.id ?? null, fresh: session.fresh === id ? null : session.fresh });
   try {
     await breakPot(id);
   } catch {
     set({ saved: false });
   }
   if (!pots.length) await makeAnother();
+}
+
+/** Puts a pot that came in a link on the shelf for good. */
+export async function keepGift() {
+  const pot = session.pots.find((p) => p.id === session.gift);
+  if (!pot) return;
+  putBack();
+  const { id: gift, ...rest } = pot;
+  let id = gift;
+  let saved = session.saved;
+  try {
+    id = await keepPot(rest);
+  } catch {
+    saved = false;
+  }
+  forgetLink();
+  set({ gift: null, saved, pots: session.pots.map((p) => (p.id === gift ? { ...p, id } : p)), chosen: session.chosen === gift ? id : session.chosen });
 }
 
 export async function makeAnother() {
@@ -181,6 +223,15 @@ export function go(place: Place) {
   // the shelf has two views, one pot close up and the whole wall
   const next = atWork && !(place === 'shelf' && session.place === null) ? null : place;
   if (next !== session.place) set({ place: next });
+}
+
+export const sampleId = (glaze: GlazeId) => `sample:${glaze}`;
+
+/** Changes what is in the bucket, as long as the pot hasn't touched it yet. */
+export function pickGlaze(glaze: GlazeId) {
+  if (session.stage === 'fire' || (session.stage === 'dip' && live.deepest > 0)) return;
+  bodies.get(sampleId(glaze))?.hop();
+  if (glaze !== session.glaze) set({ glaze });
 }
 
 export function pickUp(id: string) {

@@ -2,7 +2,7 @@
 
 Throw a pot, glaze it, fire it. A small ceramics studio in the browser.
 
-You get a lump of clay on a turning wheel at the end of the day. Drag to shape it, draw the wire under it, dip it in ash glaze, then watch it fire through the peephole. Pots you finish stay on a shelf in your own browser.
+You get a lump of clay on a turning wheel at the end of the day. Drag to shape it, draw the wire under it, dip it in ash, celadon or tenmoku, then watch it fire through the peephole. Pots you finish stay on a shelf in your own browser.
 
 The rest of the studio is there to be poked at. Drag to look around, scroll or pinch to lean in, and use the place names to walk over to the glaze, the kiln, the shelf, the drying rack or the window. Tap a loose object to pick it up and turn it over, or drag it to put it somewhere else. The arrow keys, + and - look around too, and Escape puts back whatever you are holding.
 
@@ -24,6 +24,10 @@ Then open http://localhost:5001. Needs Node 20.9 or newer.
 **The clay** (`src/experience/clay/Clay.ts`) is a stack of 64 rings, each on its own spring. The amount of clay never changes, so the wall thins as you pull it up, and once it can't get any thinner the pot narrows instead. The lathe mesh is rewritten in place each frame, only when the shape has changed.
 
 **The surface** (`src/experience/clay/potMaterial.ts`) is one shader for the whole life of a pot: wet clay, dry clay, raw glaze, melted glaze. Glaze thickness comes from how the wall bends, so it thins to rust over edges and pools blue in the throwing marks. The crackle opens as the pot cools.
+
+**The glazes** are one entry each in `src/experience/clay/glazes.ts`: four colours, how thickly it covers, how far it runs, how it cracks. The cups beside the bucket are drawn with the same shader as the pots, so they always match.
+
+**Sending a pot** needs no server. Its 64 rings, seed and glaze are packed into about 200 characters after the `#` of the address (`src/experience/share.ts`), which browsers never send anywhere. Whoever opens the link gets the pot on their shelf and can keep it.
 
 **The room** is modelled and lit in Blender by a script, `assets/blender/studio.py`. Light is baked twice: once at dusk, and once with only the open kiln, in white, so the fire can light the room in whatever colour it has reached. Moving things are lit by one shadow casting light and five small panoramas rendered inside the same room, blended by where the thing is. The sun that reaches them is masked by the window frame, so a pot carried through the beam goes in and out of it.
 
@@ -62,8 +66,3 @@ Picked when the page opens, from the device's memory, cores and pointer.
 - Still: a picture, for reduced motion or no WebGL 2, with a button to open the studio anyway where that is possible.
 
 If a device stays under 50 frames a second for two seconds, it drops a step.
-
-## Still to come
-
-- Two more glazes
-- A link that carries a pot, so you can send one to someone

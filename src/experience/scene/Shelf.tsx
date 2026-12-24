@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { Vector3, type Group, type Mesh } from 'three';
+import { coat } from '../clay/glazes';
 import { PotGeometry } from '../clay/potGeometry';
 import { makePotMaterial } from '../clay/potMaterial';
 import { SHELF_SLOTS, slotPosition } from '../layout';
@@ -25,6 +26,8 @@ function ShelfPot({ pot, slot, segments, probes }: { pot: KeptPot; slot: number;
   }, [pot, segments]);
   const material = useMemo(() => {
     const m = makePotMaterial();
+    coat(m, pot.glaze);
+    m.uniforms.uFurTop.value = pot.height;
     m.uniforms.uWet.value = 0;
     m.uniforms.uMelt.value = 1;
     m.uniforms.uCrackle.value = 1;

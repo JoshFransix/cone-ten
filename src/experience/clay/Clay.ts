@@ -4,8 +4,8 @@ export const RINGS = 64;
 
 const START_HEIGHT = 0.078;
 const START_RADIUS = 0.064;
-const MAX_HEIGHT = 0.27;
-const MIN_HEIGHT = 0.04;
+export const MAX_HEIGHT = 0.27;
+export const MIN_HEIGHT = 0.04;
 const MIN_RADIUS = 0.013;
 const MAX_RADIUS = 0.122;
 const MIN_WALL = 0.0058;

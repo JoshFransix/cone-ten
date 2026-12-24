@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Group, Mesh } from 'three';
 import { track } from '../camera/timeline';
+import { coat, type GlazeId } from '../clay/glazes';
 import { makePotMaterial } from '../clay/potMaterial';
 import { PotGeometry } from '../clay/potGeometry';
 import { CROCK, WHEEL } from '../layout';
@@ -19,6 +20,7 @@ export function HeroPot({ segments }: { segments: number }) {
   const geometry = useMemo(() => new PotGeometry(segments), [segments]);
   const material = useMemo(() => makePotMaterial(), []);
   const written = useRef(-1);
+  const coated = useRef<GlazeId | null>(null);
   useEffect(
     () => () => {
       geometry.dispose();
@@ -29,7 +31,7 @@ export function HeroPot({ segments }: { segments: number }) {
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 1 / 20);
-    const { stage, moving, seed } = getSession();
+    const { stage, moving, seed, glaze } = getSession();
     const { pot } = { pot: track.pot.value };
     const clay = live.clay;
     const throwing = stage === 'throw';
@@ -79,7 +81,12 @@ export function HeroPot({ segments }: { segments: number }) {
       carrier.current.visible = stage !== 'shelf' || (moving && track.sequence.position < 0);
     }
 
+    if (coated.current !== glaze && stage !== 'fire') {
+      coat(material, glaze);
+      coated.current = glaze;
+    }
     const u = material.uniforms;
+    u.uFurTop.value = clay.height;
     // clay goes from wet to leather hard on the way to the glaze
     const wet = onWheel ? 1 : 1 - smoothstep(7, 9.6, track.sequence.position);
     u.uWet.value = wet;
