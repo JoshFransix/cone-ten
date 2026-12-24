@@ -1,3 +1,5 @@
+// Start the scene afresh whenever its code changes, since the loaded room may no longer fit it.
+// @refresh reset
 'use client';
 
 import { PerformanceMonitor } from '@react-three/drei/core/PerformanceMonitor';
