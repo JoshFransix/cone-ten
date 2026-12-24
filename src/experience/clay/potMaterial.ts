@@ -1,4 +1,4 @@
-import { Color, MeshPhysicalMaterial } from 'three';
+import { Color, MeshPhysicalMaterial, Vector3 } from 'three';
 import { EMBER, MASKED_LIGHTS, MASKED_LIGHTS_SETUP, NOISE, PANES, SUNBEAM } from './glsl';
 
 export type PotUniforms = ReturnType<typeof makeUniforms>;
@@ -7,6 +7,9 @@ const makeUniforms = () => ({
   /** 1 while the clay is wet on the wheel, 0 once dry */
   uWet: { value: 1 },
   /** glazed from the rim down to this height, metres. Above the rim means bare. */
+  /** the wire's line across the foot, and how much of its mark still shows */
+  uCut: { value: new Vector3() },
+  uSeam: { value: 0 },
   uGlazeLine: { value: 10 },
   /** 0 raw powder, 1 melted glass */
   uMelt: { value: 0 },
@@ -42,6 +45,8 @@ varying vec3 vRound;
 
 const FRAGMENT_HEAD = /* glsl */ `
 uniform float uWet, uGlazeLine, uMelt, uHeat, uCrackle, uSeed, uTouchY, uTouch;
+uniform float uSeam;
+uniform vec3 uCut;
 uniform float uCover, uRun, uCells, uStain, uSpeck, uFur, uFurTop;
 uniform vec3 uThin, uBody, uPool, uRaw;
 varying vec3 vObj;
@@ -113,13 +118,23 @@ const SURFACE = /* glsl */ `
   bare *= 1.0 - touch * 0.25;
   potSlope.x += touch * (vObj.y - uTouchY) * 28.0;
 
+  // behind the wire the foot has come away: a dark gap with a torn lip above it
+  if (uSeam > 0.001) {
+    float gone = uSeam * smoothstep(0.003, -0.003, dot(vObj.xz, uCut.xy) - uCut.z) * (1.0 - inside);
+    float torn = vObj.y + (noise3(vec3(dir * 38.0, 3.0)) - 0.5) * 0.0020;
+    bare = mix(bare, vec3(0.012, 0.007, 0.005), gone * smoothstep(0.0052, 0.0036, torn));
+    bare *= 1.0 + 0.8 * gone * smoothstep(0.0016, 0.0, abs(torn - 0.0062));
+    potWetness *= 1.0 - gone * smoothstep(0.0060, 0.0036, torn);
+  }
+
   // glaze: raw it stops at the dip line, melted it creeps and runs below it
   vec2 round2 = dir * 2.6 + uSeed * 3.0;
   float run = noise3(vec3(round2 * 1.7, 2.0));
   run = pow(run, 3.0) * 0.062 + noise3(vec3(round2 * 4.1, 7.0)) * 0.006;
   run *= uRun;
   float lip = uGlazeLine + (noise3(vec3(round2, 1.0)) - 0.5) * 0.006;
-  float edge = max(lip - run * uMelt, 0.005 + 0.004 * run);
+  // however far it runs, some of the foot stays bare
+  float edge = max(lip - run * uMelt, max(0.005 + 0.004 * run, lip * (0.5 + 1.6 * run)));
   float over = vObj.y - edge;
   potGlaze = max(smoothstep(0.0, 0.0012, over), inside * step(uGlazeLine, 5.0));
   float bead = exp(-pow((over - 0.0035) / 0.0032, 2.0)) * (1.0 - inside);

@@ -7,17 +7,16 @@ import { GLAZE_LIST, GLAZES } from '../clay/glazes';
 import { MARK, track } from '../camera/timeline';
 import { KILN, WHEEL } from '../layout';
 import { live } from '../live';
-import { clamp, smoothstep } from '../math';
-import { choose, cutThrough, getSession, go, liftFromGlaze, pickGlaze, pickUp, pushDoor, putBack, sampleId } from '../session';
+import { clamp } from '../math';
+import { choose, cutThrough, getSession, go, liftFromGlaze, pickGlaze, pickUp, pullWire, pushDoor, putBack, sampleId } from '../session';
 import { bodies } from '../things/bodies';
 import type { Body } from '../things/Body';
 import { NAMES } from '../things/names';
+import { pullAt } from '../wire';
 import { reachAlong, solidDistance } from '../things/surfaces';
 
 /** How far from the clay a press still counts, metres. Fingers are wide. */
 const REACH = 0.045;
-export const WIRE_FROM = -0.17;
-const WIRE_TRAVEL = 0.36;
 /** A press that moves less than this, in pixels, is a tap. */
 const TAP = 7;
 
@@ -68,6 +67,7 @@ export function Hands() {
     let lastTime = 0;
     let pinch = 0;
     let lastRoll = 0;
+    let onWire = false;
     let walkedIn = false;
     let arrived = 0;
 
@@ -158,14 +158,12 @@ export function Hands() {
 
     const drawWire = (event: PointerEvent) => {
       if (!project(event, 0, 0)) return;
-      const along = clamp((hit.dot(right) - WIRE_FROM) / WIRE_TRAVEL, 0, 1);
-      // the wire only moves when the hand is on it
-      if (along > live.wire && along - live.wire < 0.35) live.wire = along;
-      const r = live.clay.rings[0];
-      live.cut = smoothstep(-r, r, WIRE_FROM + live.wire * WIRE_TRAVEL);
-      if (live.wire > 0.93) {
-        live.wire = 1;
-        live.cut = 1;
+      const along = pullAt(hit.dot(right));
+      // it has to be taken hold of first, and after that it goes wherever the hand does
+      if (!onWire && Math.abs(along - live.wire) > 0.35) return;
+      onWire = true;
+      pullWire(along);
+      if (live.cut >= 1) {
         grip = null;
         void cutThrough();
       }
@@ -219,6 +217,7 @@ export function Hands() {
           grip = 'clay';
         } else if (stage === 'cut' && near(event, 0, WHEEL.top + 0.03, 0, 0.3, 0.13)) {
           grip = 'wire';
+          onWire = false;
           drawWire(event);
         } else if (stage === 'dip') {
           const p = track.pot.value.position;
@@ -294,7 +293,7 @@ export function Hands() {
         drawWire(event);
       } else if (grip === 'dip') {
         const p = track.pot.value.position;
-        if (project(event, p.x, p.z)) live.dipGoal = Math.max(0, dipStart + (dipFrom - hit.y) * 1.3);
+        if (project(event, p.x, p.z)) live.dipGoal = Math.max(0, dipStart + (dipFrom - hit.y) * 1.5);
       } else if (grip === 'turn') {
         const body = bodies.get(`pot:${getSession().chosen}`);
         body?.spin(dx * 0.009);

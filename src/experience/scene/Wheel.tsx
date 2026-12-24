@@ -4,6 +4,7 @@ import { LatheGeometry, MeshStandardMaterial, Vector2, type Group } from 'three'
 import { MASKED_LIGHTS, MASKED_LIGHTS_SETUP, NOISE, PANES, SUNBEAM } from '../clay/glsl';
 import { WHEEL } from '../layout';
 import { live } from '../live';
+import { Skin } from './Skin';
 import { Rim } from './Rim';
 
 /** The turning head, with the slip that has been spread over it. */
@@ -60,6 +61,7 @@ export function Wheel() {
     <>
       <group ref={group} position={[0, WHEEL.top, 0]}>
         <mesh geometry={geometry} material={material} receiveShadow castShadow />
+        <Skin />
       </group>
       <Rim radius={0.2835} height={0.7308} tube={0.0082} colour={0x4d3729} metal={0.35} />
     </>

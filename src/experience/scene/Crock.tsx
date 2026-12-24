@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Color, MeshPhysicalMaterial } from 'three';
+import { Color, MeshPhysicalMaterial, type Mesh } from 'three';
 import { GLAZES, type GlazeId } from '../clay/glazes';
 import { MASKED_LIGHTS, MASKED_LIGHTS_SETUP, NOISE, PANES, SUNBEAM } from '../clay/glsl';
 import { CROCK } from '../layout';
@@ -26,6 +26,7 @@ export function Crock() {
     [],
   );
   const shown = useRef<GlazeId>('ash');
+  const surface = useRef<Mesh>(null);
   const stirred = useRef(0);
   const coming = useRef<GlazeId | null>(null);
   const material = useMemo(() => {
@@ -91,15 +92,16 @@ export function Crock() {
     let ring = 0;
     if (stage === 'dip' || stage === 'fire') {
       const { x, y } = track.pot.value.position;
-      const under = CROCK.level - (y - live.dip);
+      const under = CROCK.level + live.rise - (y - live.dip);
       if (under > 0 && Math.abs(x - CROCK.x) < 0.02) ring = live.clay.radiusAt(1 - under / live.clay.height);
     }
     uniforms.uPot.value = ring;
+    if (surface.current) surface.current.position.y = CROCK.level + live.rise;
   });
   return (
     <>
       <Rim radius={0.1785} height={CROCK.rim} tube={0.0112} colour={0x3a2a22} metal={0} x={CROCK.x} z={CROCK.z} />
-      <mesh position={[CROCK.x, CROCK.level, CROCK.z]} rotation-x={-Math.PI / 2} material={material} receiveShadow>
+      <mesh ref={surface} position={[CROCK.x, CROCK.level, CROCK.z]} rotation-x={-Math.PI / 2} material={material} receiveShadow>
         <circleGeometry args={[CROCK.radius + 0.002, 72]} />
       </mesh>
     </>

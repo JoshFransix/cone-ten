@@ -11,7 +11,7 @@ import things from '../things.json';
 import { NAMES } from '../things/names';
 import {
   chooseNext,
-  cutThrough,
+  cutForMe,
   go,
   keepGift,
   liftFromGlaze,
@@ -199,6 +199,7 @@ function Shelf() {
 }
 
 function Step({ stage }: { stage: Stage }) {
+  const loose = useSession((s) => s.loose);
   const moving = useSession((s) => s.moving);
   switch (stage) {
     case 'throw':
@@ -219,19 +220,23 @@ function Step({ stage }: { stage: Stage }) {
         </>
       );
     case 'cut':
+      if (loose) {
+        return (
+          <>
+            <h2>Cut free</h2>
+            <p>The wire leaves its marks in the skin of clay on the wheel.</p>
+          </>
+        );
+      }
       return (
         <>
           <h2>Draw the wire under it</h2>
-          <p>Drag from left to right in one pull.</p>
+          <p>Take the wire and drag it to the right, all the way through the foot.</p>
           <div className="actions">
             <button
               type="button"
               disabled={moving}
-              onClick={() => {
-                live.wire = 1;
-                live.cut = 1;
-                void cutThrough();
-              }}
+              onClick={() => void cutForMe()}
             >
               Cut it for me
             </button>
@@ -242,14 +247,14 @@ function Step({ stage }: { stage: Stage }) {
       return (
         <>
           <h2>{moving ? 'To the glaze' : 'Drag down to dip it'}</h2>
-          <p>However deep you go is where the glaze will stop.</p>
+          <p>The glaze stops where you do. The last of the foot stays bare, or it would melt onto the kiln shelf.</p>
           <Glazes />
           <div className="actions">
             <button
               type="button"
               disabled={moving}
               onClick={() => {
-                live.dipGoal = 0.1 + live.clay.height * 0.72;
+                live.dipGoal = 1;
                 setTimeout(() => void liftFromGlaze(), 1400);
               }}
             >

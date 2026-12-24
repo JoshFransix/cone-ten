@@ -14,11 +14,15 @@ export const live = {
   /** 0 to 1 across the clay while the wire is drawn, or -1 when it is not out */
   wire: -1,
   cut: 0,
+  /** seconds since the wire came out the other side */
+  loose: 0,
 
   /** how far the pot is being pushed into the glaze, metres, and where it is now */
   dipGoal: 0,
   dip: 0,
   deepest: 0,
+  /** how far the glaze has risen around the pot, metres */
+  rise: 0,
   /** height of the glaze edge once the pot is upright again, 10 while bare */
   glazeLine: 10,
   /** jolts the glaze surface */
@@ -47,7 +51,7 @@ export const live = {
 export function clearPot() {
   live.clay.reset();
   live.wire = -1;
-  live.cut = live.dip = live.dipGoal = live.deepest = 0;
+  live.cut = live.loose = live.dip = live.dipGoal = live.deepest = 0;
   live.glazeLine = 10;
   live.melt = live.crackle = live.heat = 0;
 }

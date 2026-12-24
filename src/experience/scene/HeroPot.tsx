@@ -1,16 +1,22 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Group, Mesh } from 'three';
-import { track } from '../camera/timeline';
+import { MARK, track } from '../camera/timeline';
 import { coat, type GlazeId } from '../clay/glazes';
 import { makePotMaterial } from '../clay/potMaterial';
 import { PotGeometry } from '../clay/potGeometry';
+import { cutLine } from '../wire';
 import { CROCK, WHEEL } from '../layout';
 import { live } from '../live';
 import { approach, clamp, smoothstep } from '../math';
 import { getSession } from '../session';
 
-const MAX_DIP = CROCK.depth;
+/** Part of the foot always stays bare, or the pot would melt onto the kiln shelf. */
+const dippable = (height: number) => height - Math.max(0.012, height * 0.08);
+/** how far the pot is lifted off the wheel once it is cut, metres */
+const CLEAR = 0.055;
+
+const smootherstep = (t: number) => smoothstep(0, 1, smoothstep(0, 1, t));
 
 /** The pot being made, from lump to fired. */
 export function HeroPot({ segments }: { segments: number }) {
@@ -53,12 +59,12 @@ export function HeroPot({ segments }: { segments: number }) {
 
     const onWheel = throwing || stage === 'cut' || stage === 'door' || stage === 'loading';
     if (stage === 'dip' || (stage === 'fire' && live.dip > 0.0005)) {
-      const reach = Math.min(MAX_DIP, clay.height * 0.92) + 0.1;
+      const reach = dippable(clay.height) + pot.position.y - CROCK.level - live.rise;
       live.dipGoal = clamp(live.dipGoal, 0, reach);
       const before = live.dip;
       live.dip = approach(live.dip, live.dipGoal, 5, dt);
       const rim = pot.position.y - live.dip;
-      const under = CROCK.level - rim;
+      const under = Math.min(CROCK.level + live.rise - rim, dippable(clay.height));
       if (under > 0) {
         live.splash = Math.min(1, live.splash + Math.abs(live.dip - before) * 9);
         if (under > live.deepest) live.deepest = under;
@@ -66,14 +72,23 @@ export function HeroPot({ segments }: { segments: number }) {
     } else if (stage !== 'fire') {
       live.dip = 0;
     }
+    // a pot pushed in makes the glaze climb the bucket
+    const sunk = stage === 'dip' || stage === 'fire' ? Math.max(0, CROCK.level - (pot.position.y - live.dip)) : 0;
+    live.rise = approach(live.rise, pot.position.x < -0.8 ? Math.min(0.018, sunk * 0.08) : 0, 9, dt);
     live.splash = approach(live.splash, 0, 1.4, dt);
     if (live.deepest > 0) live.glazeLine = clay.height - live.deepest;
 
     const lifted = onWheel ? 0 : smoothstep(0, 0.02, pot.position.y - 0.742);
     if (carrier.current && flipper.current && mesh.current) {
-      const jolt = stage === 'cut' ? live.cut * 0.0015 : 0;
-      if (onWheel) carrier.current.position.set(0, WHEEL.top + jolt, 0);
-      else carrier.current.position.set(pot.position.x, pot.position.y - live.dip, pot.position.z);
+      if (live.wire >= 1) live.loose += Math.min(delta, 0.25);
+      // cut loose, it is lifted clear and held a moment over the mark it left
+      const held = smootherstep((live.loose - 0.45) / 0.9) * CLEAR * (1 - smoothstep(MARK.wire, MARK.wire + 1, track.sequence.position));
+      const tug = stage === 'cut' ? Math.sin(live.cut * Math.PI) : 0;
+      if (onWheel) carrier.current.position.set(tug * 0.0025, WHEEL.top + live.cut * 0.003 + held, 0);
+      else carrier.current.position.set(pot.position.x, pot.position.y - live.dip + held, pot.position.z);
+      // it leans after the wire, then rocks once as it comes away
+      const rock = Math.sin(live.loose * 9) * Math.exp(-live.loose * 3.2) * 0.02;
+      carrier.current.rotation.z = stage === 'cut' ? -tug * 0.026 + (live.loose > 0 ? rock : 0) : 0;
       flipper.current.position.y = clay.height / 2;
       flipper.current.rotation.z = (pot.flip * Math.PI) / 180;
       mesh.current.position.y = -clay.height / 2;
@@ -90,6 +105,8 @@ export function HeroPot({ segments }: { segments: number }) {
     // clay goes from wet to leather hard on the way to the glaze
     const wet = onWheel ? 1 : 1 - smoothstep(7, 9.6, track.sequence.position);
     u.uWet.value = wet;
+    cutLine(live.spin, u.uCut.value);
+    u.uSeam.value = live.wire > 0 ? 1 - smoothstep(MARK.wire, MARK.wire + 1, track.sequence.position) : 0;
     u.uSeed.value = seed;
     u.uWobble.value = clay.wobble * (1 - lifted);
     u.uTouchY.value = clay.touchY;

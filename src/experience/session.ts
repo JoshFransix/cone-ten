@@ -5,6 +5,8 @@ import type { GlazeId } from './clay/glazes';
 import { cue } from './cues';
 import { SHELF_SLOTS } from './layout';
 import { clearPot, live } from './live';
+import { clamp, smoothstep } from './math';
+import { WIRE_TURN, wireAt } from './wire';
 import { bodies } from './things/bodies';
 import { brokenLink, forgetLink, sentPot } from './share';
 import { breakPot, describe, keepPot, loadPots, type KeptPot } from './shelfStore';
@@ -29,6 +31,8 @@ export type Session = {
   glaze: GlazeId;
   /** id of a pot that came in a link and has not been kept yet */
   gift: number | null;
+  /** true for the moment after the pot has been cut from the wheel */
+  loose: boolean;
   /** true when a pot link arrived with part of it missing */
   lost: boolean;
   /** false when the browser refused to store the shelf */
@@ -46,6 +50,7 @@ let session: Session = {
   held: null,
   glaze: 'ash',
   gift: null,
+  loose: false,
   lost: false,
   saved: true,
 };
@@ -120,11 +125,45 @@ export async function reachForWire() {
   set({ moving: false });
 }
 
+/** Draws the wire along to `pull`, 0 to 1. It never goes back. */
+export function pullWire(pull: number) {
+  live.wire = Math.max(live.wire, pull);
+  const r = live.clay.rings[0];
+  // it lies at an angle, so it has to go a little past the edge to be through
+  const edge = (r + 0.005) / Math.cos(WIRE_TURN);
+  live.cut = live.wire > 0.95 ? 1 : smoothstep(-edge, edge, wireAt(live.wire));
+}
+
+/** Pulls the wire through at a steady pace, for anyone who would rather watch. */
+export async function cutForMe() {
+  if (session.stage !== 'cut' || session.moving) return;
+  set({ moving: true, place: null });
+  const from = live.wire;
+  const began = performance.now();
+  await new Promise<void>((done) => {
+    const step = (now: number) => {
+      const t = clamp((now - began) / (1500 * (1 - from) + 1), 0, 1);
+      pullWire(from + (1 - from) * t);
+      if (t < 1) requestAnimationFrame(step);
+      else done();
+    };
+    requestAnimationFrame(step);
+  });
+  set({ moving: false });
+  await cutThrough();
+}
+
 /** Called once the wire has gone all the way through. */
 export async function cutThrough() {
   if (session.stage !== 'cut' || session.moving) return;
+  live.wire = live.cut = 1;
   cue('cut');
-  set({ stage: 'dip', moving: true, place: null });
+  // the wire comes out, and the pot lifts off what is left of its foot
+  set({ moving: true, place: null, loose: true });
+  await new Promise((done) => setTimeout(done, 550));
+  cue('lift', 0.8, 'sponge');
+  await new Promise((done) => setTimeout(done, 1650));
+  set({ stage: 'dip', loose: false });
   await play(MARK.wire, MARK.crock);
   set({ moving: false });
 }
